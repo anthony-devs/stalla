@@ -54,3 +54,20 @@ export type HoldResult =
   | { ok: false; reason: "unavailable" | "too_many" | "empty"; seatIds: string[] };
 
 export type SeatChange = { seatId: string; state: SeatState };
+
+/**
+ * What the widget needs from a seat source. LocalHoldService (offline demo) and
+ * RemoteHoldService (Stalla API) both implement it; hold/release/confirm may be async.
+ */
+export interface SeatBackend {
+  readonly maxSeats: number;
+  readonly holdMs: number;
+  state(seatId: string): SeatState;
+  isAvailableTo(seatId: string, sessionId: string): boolean;
+  activeHold(sessionId: string): Hold | undefined;
+  hold(sessionId: string, seatIds: string[]): HoldResult | Promise<HoldResult>;
+  release(holdId: string): void | Promise<void>;
+  confirm(holdId: string): boolean | Promise<boolean>;
+  sweep(): void;
+  subscribe(fn: (changes: SeatChange[]) => void): () => void;
+}

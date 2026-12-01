@@ -1,4 +1,4 @@
-import type { Hold, HoldResult, SeatChange, SeatState, Venue } from "./types";
+import type { Hold, HoldResult, SeatBackend, SeatChange, SeatState, Venue } from "./types";
 
 export interface HoldServiceOptions {
   holdMs?: number;
@@ -14,7 +14,7 @@ type Listener = (changes: SeatChange[]) => void;
  * a hold succeeds only if every seat is open (or already held by the same
  * session), all-or-nothing, so two buyers can never hold the same seat.
  */
-export class LocalHoldService {
+export class LocalHoldService implements SeatBackend {
   readonly holdMs: number;
   readonly maxSeats: number;
   private now: () => number;
