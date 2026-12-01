@@ -22,9 +22,27 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const SEAT_ZOOM = 1.9;
 const SEAT_HALF = 2.3;
 
-const TIER_COLOR: Record<Tier, string> = { courtside: "#8f8a83", lower: "#6c6a6a", upper: "#535358" };
-const HEAT = ["#4d5262", "#6f6ca8", "#a5a0ff", "#c9a27a"];
-const SEAT = { open: "#3b3d46", courtside: "#4d473f", sold: "#5b5e69", held: "#8c7458", mine: "#a5a0ff", dim: "#26272c" };
+type Mode = "light" | "dark";
+interface Palette {
+  tier: Record<Tier, string>;
+  heat: string[];
+  seat: { open: string; courtside: string; sold: string; held: string; mine: string; dim: string; hover: string };
+  court: { fill: string; stroke: string; lines: string };
+}
+const PALETTES: Record<Mode, Palette> = {
+  dark: {
+    tier: { courtside: "#8f8a83", lower: "#6c6a6a", upper: "#535358" },
+    heat: ["#4d5262", "#6f6ca8", "#a5a0ff", "#c9a27a"],
+    seat: { open: "#3b3d46", courtside: "#4d473f", sold: "#5b5e69", held: "#8c7458", mine: "#a5a0ff", dim: "#26272c", hover: "#f4f4f6" },
+    court: { fill: "#25262b", stroke: "rgba(255,255,255,0.14)", lines: "rgba(255,255,255,0.1)" },
+  },
+  light: {
+    tier: { courtside: "#b3aca2", lower: "#c9c7c6", upper: "#dddcdf" },
+    heat: ["#d6d8e0", "#b4b0ee", "#7b74f0", "#c9a27a"],
+    seat: { open: "#dcdde3", courtside: "#e6dccf", sold: "#a3a6b0", held: "#c9a27a", mine: "#7b74f0", dim: "#f0f0f3", hover: "#1c1d22" },
+    court: { fill: "#ececef", stroke: "rgba(0,0,0,0.12)", lines: "rgba(0,0,0,0.08)" },
+  },
+};
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -33,11 +51,11 @@ function hexToRgb(h: string): [number, number, number] {
   const n = parseInt(h.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
-function heatColor(t: number): string {
-  const x = Math.max(0, Math.min(0.9999, t)) * (HEAT.length - 1);
+function heatColor(t: number, heat: string[]): string {
+  const x = Math.max(0, Math.min(0.9999, t)) * (heat.length - 1);
   const i = Math.floor(x);
-  const a = hexToRgb(HEAT[i]!);
-  const b = hexToRgb(HEAT[i + 1]!);
+  const a = hexToRgb(heat[i]!);
+  const b = hexToRgb(heat[i + 1]!);
   const f = x - i;
   return `rgb(${a.map((v, k) => Math.round(v + (b[k]! - v) * f)).join(",")})`;
 }
@@ -84,6 +102,12 @@ export class StallaMap extends HTMLElement {
   private viewCap!: HTMLDivElement;
 
   private dpr = 1;
+  private mode: Mode = "dark";
+  private pal: Palette = PALETTES.dark;
+  private courtRect!: SVGRectElement;
+  private courtLines!: SVGPathElement;
+  private mq = matchMedia("(prefers-color-scheme: light)");
+  private onMq = () => this.applyTheme();
   private reduceMotion = false;
   private secEls = new Map<string, { path: SVGPathElement; label: SVGTextElement }>();
   private sectionById = new Map<string, Section>();
@@ -120,6 +144,8 @@ export class StallaMap extends HTMLElement {
     this.reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.index();
     this.build();
+    this.applyTheme();
+    this.mq.addEventListener("change", this.onMq);
     this.unsub = this.service.subscribe((c) => this.onSeatChanges(c));
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.stage);
@@ -133,6 +159,33 @@ export class StallaMap extends HTMLElement {
     this.unsub?.();
     this.ro?.disconnect();
     clearInterval(this.timerIv);
+    this.mq.removeEventListener("change", this.onMq);
+  }
+
+  static get observedAttributes() {
+    return ["theme"];
+  }
+
+  attributeChangedCallback() {
+    if (this.root) this.applyTheme();
+  }
+
+  /** theme="light" | "dark" | "auto" (default: follow the system). */
+  private applyTheme() {
+    const t = this.getAttribute("theme");
+    this.mode = t === "light" || t === "dark" ? t : this.mq.matches ? "light" : "dark";
+    this.pal = PALETTES[this.mode];
+    this.dataset.mode = this.mode;
+    const c = this.pal.court;
+    this.courtRect.setAttribute("fill", c.fill);
+    this.courtRect.setAttribute("stroke", c.stroke);
+    this.courtLines.setAttribute("stroke", c.lines);
+    this.root.querySelectorAll<HTMLElement>(".legend i").forEach((i) => {
+      i.style.background = this.pal.seat[i.dataset.k as keyof Palette["seat"]];
+    });
+    this.styleSections();
+    this.markDirty();
+    if (this.panelBody) this.renderPanel();
   }
 
   // ---------- setup ----------
@@ -171,7 +224,7 @@ export class StallaMap extends HTMLElement {
             <label class="chip">Budget <input type="range" min="50" max="${maxPrice}" step="10" value="${maxPrice}" aria-label="Maximum price per seat"><span class="val">Any</span></label>
             <div class="chip">Seats together <button class="step" data-d="-1" aria-label="Fewer">−</button><span class="grp">${this.group}</span><button class="step" data-d="1" aria-label="More">+</button></div>
           </div>
-          <div class="legend"><span><i style="background:${SEAT.open}"></i>Available</span><span><i style="background:${SEAT.sold}"></i>Reserved</span><span><i style="background:${SEAT.held}"></i>On hold</span><span><i style="background:${SEAT.mine}"></i>Selected</span></div>
+          <div class="legend"><span><i data-k="open"></i>Available</span><span><i data-k="sold"></i>Reserved</span><span><i data-k="held"></i>On hold</span><span><i data-k="mine"></i>Selected</span></div>
           <button class="chip back" hidden>← Back to map</button>
           <div class="zoom"><button data-z="1.5" aria-label="Zoom in">+</button><button data-z="0.67" aria-label="Zoom out">−</button></div>
           <div class="tip"></div>
@@ -250,18 +303,17 @@ export class StallaMap extends HTMLElement {
     const frag = document.createDocumentFragment();
     // court
     const { width: cw, height: ch } = this.venue.court;
-    const court = document.createElementNS(SVG_NS, "rect");
-    Object.entries({ x: -cw / 2, y: -ch / 2, width: cw, height: ch, rx: 3, fill: "#25262b", stroke: "rgba(255,255,255,0.14)", "stroke-width": 1 }).forEach(([k, v]) =>
+    const court = (this.courtRect = document.createElementNS(SVG_NS, "rect"));
+    Object.entries({ x: -cw / 2, y: -ch / 2, width: cw, height: ch, rx: 3, "stroke-width": 1 }).forEach(([k, v]) =>
       court.setAttribute(k, String(v)),
     );
     frag.appendChild(court);
-    const lines = document.createElementNS(SVG_NS, "path");
+    const lines = (this.courtLines = document.createElementNS(SVG_NS, "path"));
     lines.setAttribute(
       "d",
       `M0 ${-ch / 2}V${ch / 2} M${-cw / 2} -24H${-cw / 2 + 57}V24H${-cw / 2} M${cw / 2} -24H${cw / 2 - 57}V24H${cw / 2}` +
         ` M18 0A18 18 0 1 1 -18 0A18 18 0 1 1 18 0`,
     );
-    lines.setAttribute("stroke", "rgba(255,255,255,0.1)");
     lines.setAttribute("stroke-width", "1");
     lines.setAttribute("fill", "none");
     frag.appendChild(lines);
@@ -342,9 +394,9 @@ export class StallaMap extends HTMLElement {
     for (const sec of this.venue.sections) {
       const el = this.secEls.get(sec.id)!;
       const usable = this.sectionUsable(sec);
-      const color = this.heat ? heatColor(Math.log(sec.price / min) / Math.log(max / min)) : TIER_COLOR[sec.tier];
+      const color = this.heat ? heatColor(Math.log(sec.price / min) / Math.log(max / min), this.pal.heat) : this.pal.tier[sec.tier];
       el.path.setAttribute("fill", color);
-      el.path.setAttribute("stroke", this.focused === sec ? "rgba(255,255,255,0.7)" : "none");
+      el.path.setAttribute("stroke", this.focused === sec ? (this.mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.55)") : "none");
       el.path.setAttribute("stroke-width", "1");
       el.path.setAttribute("fill-opacity", this.seatsShown ? (usable ? "0.07" : "0.03") : usable ? "0.92" : "0.22");
       el.label.style.opacity = this.seatsShown ? "0" : usable ? "1" : "0.35";
@@ -381,6 +433,7 @@ export class StallaMap extends HTMLElement {
       if (b.maxX < x0 || b.minX > x1 || b.maxY < y0 || b.minY > y1) continue;
       const usable = sec.price <= this.budget;
       const runs = this.runsFor(sec);
+      const SEAT = this.pal.seat;
       const base = sec.tier === "courtside" ? SEAT.courtside : SEAT.open;
       for (const seat of sec.seats) {
         if (this.selected.has(seat.id)) {
@@ -401,14 +454,14 @@ export class StallaMap extends HTMLElement {
       ctx.fill();
     }
     if (mine.length) {
-      ctx.fillStyle = SEAT.mine;
+      ctx.fillStyle = this.pal.seat.mine;
       ctx.beginPath();
       for (const s of mine) ctx.roundRect(s.x - SEAT_HALF, s.y - SEAT_HALF, SEAT_HALF * 2, SEAT_HALF * 2, 0.9);
       ctx.fill();
     }
     if (this.hoverSeat) {
       const h = this.hoverSeat;
-      ctx.fillStyle = this.selected.has(h.id) ? SEAT.mine : "#f4f4f6";
+      ctx.fillStyle = this.selected.has(h.id) ? this.pal.seat.mine : this.pal.seat.hover;
       ctx.beginPath();
       ctx.roundRect(h.x - SEAT_HALF, h.y - SEAT_HALF, SEAT_HALF * 2, SEAT_HALF * 2, 0.9);
       ctx.fill();
@@ -689,7 +742,7 @@ export class StallaMap extends HTMLElement {
         const open = secs.reduce((n, s) => n + openCount(s, this.availableToMe), 0);
         const total = secs.reduce((n, s) => n + s.seats.length, 0);
         const last = open / total < 0.25 ? '<span class="tag">Last seats</span>' : "";
-        return `<div class="zone"><span class="name"><i style="background:${TIER_COLOR[t]}"></i>${name}</span>${last}<span class="amt">${lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`}</span></div>`;
+        return `<div class="zone"><span class="name"><i style="background:${this.pal.tier[t]}"></i>${name}</span>${last}<span class="amt">${lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`}</span></div>`;
       });
       const best = [...this.bestValue].map((id) => {
         const s = this.sectionById.get(id)!;
