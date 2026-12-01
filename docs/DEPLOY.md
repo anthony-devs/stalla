@@ -1,0 +1,73 @@
+# Deploying Stalla
+
+- **API** → Google Cloud Run, with Postgres on Cloud SQL
+- **Demo site** → Firebase Hosting at `stalla.askpinda.com`
+
+The site calls the API at its own Cloud Run URL (or `api.stalla.askpinda.com`), not through a Firebase `/api` rewrite. Firebase Hosting buffers rewritten responses, which would break the live seat stream (Server-Sent Events).
+
+Replace `PROJECT_ID` and `REGION` (e.g. `europe-west1`) below.
+
+## 1. Database (Cloud SQL)
+
+```bash
+gcloud sql instances create stalla-db --database-version=POSTGRES_16 \
+  --tier=db-f1-micro --region=REGION
+gcloud sql databases create stalla --instance=stalla-db
+gcloud sql users create stalla --instance=stalla-db --password='CHOOSE_A_STRONG_PASSWORD'
+```
+
+Keep the connection string in Secret Manager:
+
+```bash
+printf 'postgres://stalla:PASSWORD@/stalla?host=/cloudsql/PROJECT_ID:REGION:stalla-db' | \
+  gcloud secrets create stalla-database-url --data-file=-
+```
+
+## 2. API (Cloud Run)
+
+From the repo root:
+
+```bash
+gcloud builds submit --tag REGION-docker.pkg.dev/PROJECT_ID/stalla/api -f apps/api/Dockerfile .
+# (create the Artifact Registry repo once: gcloud artifacts repositories create stalla --repository-format=docker --location=REGION)
+
+gcloud run deploy stalla-api \
+  --image REGION-docker.pkg.dev/PROJECT_ID/stalla/api \
+  --region REGION --allow-unauthenticated \
+  --add-cloudsql-instances PROJECT_ID:REGION:stalla-db \
+  --set-secrets DATABASE_URL=stalla-database-url:latest \
+  --set-env-vars CORS_ORIGINS=https://stalla.askpinda.com,DEMO_CHECKOUT=true \
+  --timeout 3600 --min-instances 1 --concurrency 500
+```
+
+- `--timeout 3600` keeps live seat streams open for up to an hour (browsers reconnect on their own).
+- `--min-instances 1` keeps the background sweeper running and avoids cold starts.
+- Migrations run on boot.
+- `DEMO_CHECKOUT=true` is only for the public demo. Leave it off for real events.
+
+Optional backup for the sweeper: set `INTERNAL_TOKEN` and have Cloud Scheduler `POST /internal/tick` with header `x-internal-token` every minute.
+
+Create the demo org, keys and event once (from your machine, through the Cloud SQL Auth Proxy):
+
+```bash
+DATABASE_URL=postgres://stalla:PASSWORD@localhost:5432/stalla pnpm --filter @stalla/api seed
+```
+
+## 3. Demo site (Firebase Hosting)
+
+```bash
+npm i -g firebase-tools && firebase login
+# set your project id in .firebaserc, then create the site once:
+firebase hosting:sites:create stalla-askpinda
+
+cat > apps/demo/.env.production.local <<EOF
+VITE_STALLA_API=https://YOUR-CLOUD-RUN-URL
+VITE_STALLA_KEY=pk_test_...
+VITE_STALLA_EVENT=...
+EOF
+
+pnpm --filter @stalla/demo build
+firebase deploy --only hosting
+```
+
+Then in the Firebase console → Hosting → `stalla-askpinda` → **Add custom domain** → `stalla.askpinda.com`, and add the DNS records it shows you.
