@@ -6,13 +6,13 @@ Stalla is an embeddable seat map for event ticketing. Fans pick seats on a fast 
 
 A product by [AskPinda](https://askpinda.com) · `stalla.askpinda.com` (coming soon)
 
-> **Status:** live API, business dashboard (teams, roles, audit log, keys, webhooks) and widget working. Deploy next.
+> **Status:** complete platform: marketing site with live demo and docs, API, business dashboard, SDKs. Ready to deploy ([docs/DEPLOY.md](docs/DEPLOY.md)).
 
 ## Why
 
 Most seat maps are either flat and confusing, or 3D showpieces that melt low-end devices. Stalla aims for the middle: an SVG + Canvas map that feels premium, a 2.5D view-from-seat preview, and seat holds that can never double-book.
 
-## Features (planned)
+## Features
 
 - **Venue map**: SVG sections with price heatmap, budget filter and group-seat finder
 - **Seat grid**: thousands of seats drawn on Canvas, smooth on budget phones
@@ -26,12 +26,14 @@ Most seat maps are either flat and confusing, or 3D showpieces that melt low-end
 
 ```
 packages/
-  core/     venue model, seat holds, seating logic (framework-free TypeScript)
-  widget/   <stalla-map> web component (SVG + Canvas), offline or live mode
+  core/     venue model, arena generator, seat holds, capacity fitting (framework-free TypeScript)
+  widget/   <stalla-map> web component (SVG + Canvas); also built to a standalone widget.js
+  node/     @stalla/node: server SDK + webhook signature check
+  react/    @stalla/react: <StallaMap /> component
 apps/
+  web/        stalla.askpinda.com: landing, live demo, docs, pricing, security, OpenAPI spec
+  dashboard/  dashboard.stalla.askpinda.com: events, venues (AI setup), bookings, keys, webhooks, team, billing, 2FA
   api/        REST API: Node, Express 5, Postgres
-  dashboard/  business dashboard: React + Vite
-  demo/       demo site
 ```
 
 ## How seat holds work
@@ -64,43 +66,42 @@ Webhooks are signed with HMAC-SHA256 (`stalla-signature: t=…,v1=…`) and retr
 ## Embed
 
 ```html
-<!-- a standalone widget.js bundle ships with the next release; for now import @stalla/widget -->
+<script type="module" src="https://stalla.askpinda.com/widget.js"></script>
 <stalla-map api="https://api.stalla.askpinda.com" key="pk_live_…" event="EVENT_ID"></stalla-map>
 ```
 
-Listen for `checkout:ready`, take payment, then confirm the hold from your server with your secret key.
+Listen for `checkout:ready`, take payment, then confirm the hold from your server with your secret key (`@stalla/node`).
 
 ## Getting started
 
+Needs Node 20+, pnpm 9 and Postgres (`pnpm db:up` if you have Docker).
+
 ```bash
 pnpm install
-pnpm dev                 # offline demo with a simulated crowd
+pnpm dev        # API :8080, website :5173, dashboard :5174, all at once
 ```
 
-With the live backend (needs Docker for Postgres):
+Then open:
+
+- **http://localhost:5173**: the website (landing, live demo, docs, pricing)
+- **http://localhost:5174/try**: the dashboard, pre-filled with a demo organisation (or `/signup` for a real one)
+
+Optional: `ANTHROPIC_API_KEY` (AI venue setup), `RESEND_API_KEY` (emails), `PAYSTACK_SECRET_KEY` (card billing). See [docs/DEPLOY.md](docs/DEPLOY.md). Without them everything still works, using local fallbacks.
 
 ```bash
-pnpm db:up               # Postgres on :5432
-pnpm seed                # prints a public key and event id
-cp apps/web/.env.example apps/web/.env.local   # paste them in
-pnpm dev:api             # API on :8080
-pnpm dev                 # demo now uses the API
+pnpm test       # core, SDK and API tests (API needs a stalla_test Postgres database)
 ```
-
-Open two browser windows and hold seats in one: the other updates live.
-
-Requires Node 20+ and pnpm 9. Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Tech
 
-TypeScript · pnpm + Turborepo · Vite · SVG + Canvas · Node + Express 5 · PostgreSQL (LISTEN/NOTIFY) · Server-Sent Events · Vitest + Supertest · GitHub Actions · Docker → Cloud Run · Firebase Hosting. Coming next: business dashboard, venue map editor, Claude-powered floor-plan import, Flutter SDK.
+TypeScript · pnpm + Turborepo · Vite · SVG + Canvas · Node + Express 5 · PostgreSQL (LISTEN/NOTIFY) · Server-Sent Events · Vitest + Supertest · GitHub Actions · Docker → Cloud Run · Firebase Hosting. Claude-powered venue setup, TOTP two-factor, Paystack billing.
 
 ## Roadmap
 
 1. **Demo**: one arena, map, seat grid, view from seat, holds ✓
-2. **MVP**: live API, holds in Postgres, realtime, webhooks ✓ · dashboard ← *next*
-3. **Venue editor**: map editor, AI floor-plan import, analytics
-4. **Scale**: React, Node, Flutter and React Native SDKs
+2. **MVP**: live API, holds in Postgres, realtime, webhooks ✓
+3. **Platform**: dashboard, teams, audit log, venue builder with AI setup, billing, 2FA, SDKs, docs site ✓
+4. **Next**: SSO (SAML/OIDC), theatre and stadium templates, free-form map editor, Flutter and Swift SDKs, waiting room
 
 ## License
 
