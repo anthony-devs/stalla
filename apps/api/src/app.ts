@@ -8,6 +8,9 @@ import type { Db } from "./db/pool";
 import { ApiError, errorHandler, notFound } from "./errors";
 import { confirmHold, createHold, releaseHold, sweepExpired, takenSeats } from "./holds";
 import type { Realtime } from "./realtime";
+import { audit } from "./accounts";
+import { dashboardRouter } from "./dashboard";
+import { idempotent, requestLog } from "./middleware";
 import { createArenaVenue, createEvent, eventBundle } from "./venues";
 import { WEBHOOK_EVENTS, deliverWebhooks, newWebhookSecret } from "./webhooks";
 
@@ -40,6 +43,16 @@ export function buildApp(db: Db, realtime?: Realtime) {
   const app = express();
   app.set("trust proxy", true); // Cloud Run / Firebase sit in front of us
   app.disable("x-powered-by");
+  app.use(requestLog);
+  app.use((_req, res, next) => {
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("referrer-policy", "no-referrer");
+    next();
+  });
+  // Dashboard first: it has its own strict, credentialed CORS.
+  const dash = dashboardRouter(db);
+  app.use("/api/v1/dash", express.json({ limit: "256kb" }), dash);
+  app.use("/v1/dash", express.json({ limit: "256kb" }), dash);
   app.use(cors({ origin: config.corsOrigins.includes("*") ? true : config.corsOrigins }));
   app.use(
     compression({
@@ -56,6 +69,7 @@ export function buildApp(db: Db, realtime?: Realtime) {
 
   const pub = requireKey(db, "public");
   const sec = requireKey(db, "secret");
+  const once = idempotent(db);
 
   r.get("/health", (_req, res) => {
     res.json({ ok: true, realtime: realtime?.connections ?? 0 });
@@ -115,7 +129,7 @@ export function buildApp(db: Db, realtime?: Realtime) {
   });
 
   // ---- holds
-  r.post("/v1/holds", pub, rateLimit(config.holdRatePerMin), async (req, res) => {
+  r.post("/v1/holds", pub, rateLimit(config.holdRatePerMin), once, async (req, res) => {
     const body = z.object({ eventId: uuid, sessionId, seatIds: z.array(z.string().min(1).max(40)).min(1).max(50) }).parse(req.body);
     res.status(201).json(await createHold(db, req.auth!.orgId, body));
   });
@@ -127,9 +141,11 @@ export function buildApp(db: Db, realtime?: Realtime) {
     res.json(await releaseHold(db, req.auth!.orgId, id, sid));
   });
 
-  r.post("/v1/holds/:id/confirm", sec, async (req, res) => {
+  r.post("/v1/holds/:id/confirm", sec, once, async (req, res) => {
     const body = z.object({ externalRef: z.string().max(200).optional() }).default({}).parse(req.body ?? {});
-    res.json(await confirmHold(db, req.auth!.orgId, uuid.parse(req.params.id), body.externalRef));
+    const booking = await confirmHold(db, req.auth!.orgId, uuid.parse(req.params.id), body.externalRef);
+    await audit(db, req.auth!.orgId, { type: "api_key", id: req.auth!.keyId }, "booking.confirmed", booking.id, { seats: booking.seatIds.length }, req.ip);
+    res.json(booking);
   });
 
   // Demo only: lets the public demo finish checkout without a server. Off unless DEMO_CHECKOUT=true.
