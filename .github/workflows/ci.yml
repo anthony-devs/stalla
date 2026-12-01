@@ -18,3 +18,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stalla/core typecheck
       - run: pnpm --filter @stalla/core test
+      - run: pnpm --filter @stalla/widget typecheck
+      - run: pnpm --filter @stalla/demo build
