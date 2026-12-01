@@ -4,6 +4,9 @@
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "dev": "turbo run dev --filter=@stalla/demo",
+    "dev:api": "pnpm --filter @stalla/api dev",
+    "db:up": "docker compose up -d",
+    "seed": "pnpm --filter @stalla/api seed",
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck"
