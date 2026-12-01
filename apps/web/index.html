@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Stalla · Seat maps with a view from every seat</title>
+    <meta name="description" content="An embeddable seat map for ticketing platforms. See the view from your seat, pick seats together, and hold them safely under heavy demand. Light enough for any phone." />
+    <meta name="theme-color" content="#17181c" />
+    <meta property="og:title" content="Stalla · Seat maps with a view from every seat" />
+    <meta property="og:description" content="Embeddable seat map, view from your seat, safe holds, one script tag. By AskPinda." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" />
+    <script>
+      // Set the theme before first paint so there's no flash.
+      try {
+        var t = localStorage.getItem("stalla-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
