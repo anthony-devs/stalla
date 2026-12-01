@@ -23,6 +23,7 @@ export const styles = /* css */ `
   -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 .root { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 360px; }
 .stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
@@ -91,11 +92,17 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 @keyframes pulse { 50% { opacity: .45; } }
 
 @media (max-width: 760px) {
-  .root { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
-  .panel { border-left: 0; border-top: 1px solid var(--line); max-height: 52%; border-radius: 16px 16px 0 0; }
+  .root { display: flex; flex-direction: column; }
+  .stage { flex: 1; min-height: 0; }
+  .panel { border-left: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; }
   .panel-scroll { padding: 14px; gap: 10px; }
   .event { display: none; }
-  .chip input[type=range] { width: 80px; }
+  .chip input[type=range] { width: 70px; }
+  .topbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; right: 0; left: 0; padding: 0 10px; top: 10px; }
+  .topbar::-webkit-scrollbar { display: none; }
+  .chip { height: 34px; font-size: 13px; padding: 0 10px; }
+  .back { bottom: 10px; left: 10px; }
+  .panel { max-height: 46%; }
   .legend { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

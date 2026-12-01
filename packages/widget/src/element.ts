@@ -568,7 +568,7 @@ export class StallaMap extends HTMLElement {
     this.styleSections();
     const narrow = this.cam.w < 600;
     const st = this.cam.fitState(sec.bounds, narrow ? 24 : 70);
-    st.s = Math.max(st.s, SEAT_ZOOM * 1.15);
+    st.s = Math.min(Math.max(st.s, SEAT_ZOOM * 1.15), narrow ? 3.6 : 3.0);
     this.cam.animateTo(st, 700, this.reduceMotion);
     this.viewSeatId = "";
     this.renderPanel();

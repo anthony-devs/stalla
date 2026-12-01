@@ -34,13 +34,13 @@ export function renderSeatView(
   h: number,
   dpr: number,
 ) {
-  const eye: V3 = [seat.x, seat.y, seatElevation(seat.x, seat.y) + 3.2];
+  const eye: V3 = [seat.x, seat.y, seatElevation(seat.x, seat.y) + 9];
   // Look at the court, slightly toward the near half so the floor fills the frame.
-  const target: V3 = [seat.x * 0.08, seat.y * 0.08, 0];
+  const target: V3 = [seat.x * 0.32, seat.y * 0.32, 0];
   const f = norm(sub(target, eye));
   const r = norm(cross(f, [0, 0, 1]));
   const u = cross(r, f);
-  const fov = w * 0.78;
+  const fov = w * 1.05;
 
   const project = (p: V3): [number, number, number] | null => {
     const v = sub(p, eye);
@@ -95,7 +95,7 @@ export function renderSeatView(
       if (!p) continue;
       const st = stateOf(s.id).kind;
       const c = st === "sold" ? PEOPLE[k++ % PEOPLE.length]! : st === "held" ? "#f5b544" : base;
-      const size = Math.min(14, 260 / p[2]);
+      const size = Math.min(16, 520 / p[2]);
       const d = { x: p[0], y: p[1], z: p[2], c, size };
       (p[2] < courtDist * 0.55 ? nearDots : farDots).push(d);
     }
