@@ -1,0 +1,13 @@
+{
+  "name": "@stalla/react",
+  "version": "0.1.0",
+  "description": "React wrapper for the Stalla seat map",
+  "private": true,
+  "type": "module",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "@stalla/widget": "workspace:*" },
+  "peerDependencies": { "react": ">=18" },
+  "devDependencies": { "@types/react": "^18.3.12", "react": "^18.3.1" }
+}
