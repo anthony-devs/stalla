@@ -23,7 +23,7 @@ export interface ViewLayers {
   near: HTMLCanvasElement;
 }
 
-const PEOPLE = ["#3a2f2a", "#5b4636", "#7a5a44", "#2c2c34", "#8a6b52", "#463a4a", "#6d6d78"];
+const PEOPLE = ["#4a4441", "#5a5250", "#6b6260", "#3f3f46", "#706864", "#55525a", "#66666e"];
 
 export function renderSeatView(
   layers: ViewLayers,
@@ -61,9 +61,9 @@ export function renderSeatView(
 
   // --- far layer: arena darkness, roof lights, scoreboard, distant stands
   const sky = far.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#05060c");
-  sky.addColorStop(0.55, "#0b1022");
-  sky.addColorStop(1, "#111831");
+  sky.addColorStop(0, "#121317");
+  sky.addColorStop(0.55, "#191a1f");
+  sky.addColorStop(1, "#1e1f25");
   far.fillStyle = sky;
   far.fillRect(0, 0, w, h);
 
@@ -72,8 +72,8 @@ export function renderSeatView(
     const s = project([p.x, p.y, 128]);
     if (!s) continue;
     const g = far.createRadialGradient(s[0], s[1], 0, s[0], s[1], 900 / s[2]);
-    g.addColorStop(0, "rgba(190,210,255,0.55)");
-    g.addColorStop(1, "rgba(190,210,255,0)");
+    g.addColorStop(0, "rgba(236,232,224,0.32)");
+    g.addColorStop(1, "rgba(236,232,224,0)");
     far.fillStyle = g;
     far.beginPath();
     far.arc(s[0], s[1], 900 / s[2], 0, Math.PI * 2);
@@ -88,13 +88,13 @@ export function renderSeatView(
   const nearDots: Dot[] = [];
   let k = 0;
   for (const sec of venue.sections) {
-    const base = sec.tier === "courtside" ? "#ff7a45" : sec.tier === "lower" ? "#3d7bff" : "#5a63ff";
+    const base = sec.tier === "courtside" ? "#6e665c" : "#454852";
     for (const s of sec.seats) {
       if (s.id === seat.id) continue;
       const p = project([s.x, s.y, seatElevation(s.x, s.y) + 1.2]);
       if (!p) continue;
       const st = stateOf(s.id).kind;
-      const c = st === "sold" ? PEOPLE[k++ % PEOPLE.length]! : st === "held" ? "#f5b544" : base;
+      const c = st === "sold" ? PEOPLE[k++ % PEOPLE.length]! : st === "held" ? "#8c7458" : base;
       const size = Math.min(16, 520 / p[2]);
       const d = { x: p[0], y: p[1], z: p[2], c, size };
       (p[2] < courtDist * 0.55 ? nearDots : farDots).push(d);
@@ -120,15 +120,15 @@ export function renderSeatView(
   drawDots(far, farDots);
 
   // --- court layer: floor + hardwood + lines
-  poly(court, project, [[-190, -122, 0], [190, -122, 0], [190, 122, 0], [-190, 122, 0]], "#0d1326");
+  poly(court, project, [[-190, -122, 0], [190, -122, 0], [190, 122, 0], [-190, 122, 0]], "#1f2026");
   const wood = court.createLinearGradient(0, h * 0.4, 0, h);
-  wood.addColorStop(0, "#c89a63");
-  wood.addColorStop(1, "#e2b47c");
+  wood.addColorStop(0, "#9e8668");
+  wood.addColorStop(1, "#b49a7a");
   poly(court, project, [[-140, -75, 0], [140, -75, 0], [140, 75, 0], [-140, 75, 0]], wood);
   for (const sx of [-1, 1]) {
-    poly(court, project, [[sx * 140, -24, 0.05], [sx * 83, -24, 0.05], [sx * 83, 24, 0.05], [sx * 140, 24, 0.05]], "#1f3f8a");
+    poly(court, project, [[sx * 140, -24, 0.05], [sx * 83, -24, 0.05], [sx * 83, 24, 0.05], [sx * 140, 24, 0.05]], "#4a4b5e");
   }
-  court.strokeStyle = "rgba(255,255,255,0.85)";
+  court.strokeStyle = "rgba(255,255,255,0.6)";
   court.lineWidth = 1.2;
   line(court, project, [[-140, -75], [140, -75], [140, 75], [-140, 75], [-140, -75]]);
   line(court, project, [[0, -75], [0, 75]]);
@@ -148,7 +148,7 @@ export function renderSeatView(
   // centre logo
   const logo = project([0, 0, 0.05]);
   if (logo) {
-    court.fillStyle = "rgba(31,63,138,0.9)";
+    court.fillStyle = "rgba(40,41,48,0.55)";
     court.font = `700 ${Math.max(8, 1400 / logo[2])}px system-ui, sans-serif`;
     court.textAlign = "center";
     court.fillText("STALLA", logo[0], logo[1] + 4);
@@ -237,7 +237,7 @@ function drawHoop(ctx: CanvasRenderingContext2D, project: Proj, sx: number) {
     ctx.fill();
     ctx.stroke();
   }
-  ctx.strokeStyle = "#ff6a2b";
+  ctx.strokeStyle = "#c9a27a";
   ctx.lineWidth = Math.max(1, 20 / rim[2]);
   ctx.beginPath();
   ctx.ellipse(rim[0], rim[1], Math.max(1.5, 140 / rim[2]), Math.max(0.6, 45 / rim[2]), 0, 0, Math.PI * 2);
@@ -260,7 +260,7 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, project: Proj) {
     .filter((f) => f.pts.every(Boolean)) as { pts: [number, number, number][]; z: number }[];
   projected.sort((a, b) => b.pts[0]![2] - a.pts[0]![2]);
   for (const f of projected) {
-    ctx.fillStyle = "#0a0f1e";
+    ctx.fillStyle = "#16171b";
     ctx.beginPath();
     f.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
@@ -270,10 +270,10 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, project: Proj) {
     const lerp = (p: number[], q: number[], t: number) => [p[0]! + (q[0]! - p[0]!) * t, p[1]! + (q[1]! - p[1]!) * t];
     const inset = [lerp(a!, c!, 0.08), lerp(b!, d!, 0.08), lerp(c!, a!, 0.08), lerp(d!, b!, 0.08)];
     const g = ctx.createLinearGradient(inset[0]![0]!, inset[0]![1]!, inset[2]![0]!, inset[2]![1]!);
-    g.addColorStop(0, "#1d4ed8");
-    g.addColorStop(1, "#7c3aed");
+    g.addColorStop(0, "#4b4f73");
+    g.addColorStop(1, "#7d78c8");
     ctx.fillStyle = g;
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.7;
     ctx.beginPath();
     inset.forEach(([x, y], i) => (i ? ctx.lineTo(x!, y!) : ctx.moveTo(x!, y!)));
     ctx.closePath();

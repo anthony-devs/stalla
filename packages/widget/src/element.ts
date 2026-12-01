@@ -20,10 +20,11 @@ import { renderSeatView, type ViewLayers } from "./view";
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** Camera scale (px per world unit) at which individual seats appear. */
 const SEAT_ZOOM = 1.9;
-const SEAT_R = 2.9;
+const SEAT_HALF = 2.3;
 
-const TIER_COLOR: Record<Tier, string> = { courtside: "#ff7a45", lower: "#3d7bff", upper: "#5a63ff" };
-const HEAT = ["#2dd4bf", "#3d7bff", "#a855f7", "#ff4d6d"];
+const TIER_COLOR: Record<Tier, string> = { courtside: "#8f8a83", lower: "#6c6a6a", upper: "#535358" };
+const HEAT = ["#4d5262", "#6f6ca8", "#a5a0ff", "#c9a27a"];
+const SEAT = { open: "#3b3d46", courtside: "#4d473f", sold: "#5b5e69", held: "#8c7458", mine: "#a5a0ff", dim: "#26272c" };
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -166,12 +167,12 @@ export class StallaMap extends HTMLElement {
           <svg aria-label="Venue map"><g class="world"></g></svg>
           <canvas></canvas>
           <div class="topbar">
-            <button class="chip heat" aria-pressed="false">Price heatmap</button>
+            <button class="chip heat" aria-pressed="false">Price view</button>
             <label class="chip">Budget <input type="range" min="50" max="${maxPrice}" step="10" value="${maxPrice}" aria-label="Maximum price per seat"><span class="val">Any</span></label>
             <div class="chip">Seats together <button class="step" data-d="-1" aria-label="Fewer">−</button><span class="grp">${this.group}</span><button class="step" data-d="1" aria-label="More">+</button></div>
           </div>
-          <div class="legend"><span><i style="background:#3d7bff"></i>Open</span><span><i style="background:#f5b544"></i>Someone's holding</span><span><i style="background:#262b3d"></i>Sold</span><span><i style="background:#fff"></i>Yours</span></div>
-          <button class="chip back" hidden>← All sections</button>
+          <div class="legend"><span><i style="background:${SEAT.open}"></i>Available</span><span><i style="background:${SEAT.sold}"></i>Reserved</span><span><i style="background:${SEAT.held}"></i>On hold</span><span><i style="background:${SEAT.mine}"></i>Selected</span></div>
+          <button class="chip back" hidden>← Back to map</button>
           <div class="zoom"><button data-z="1.5" aria-label="Zoom in">+</button><button data-z="0.67" aria-label="Zoom out">−</button></div>
           <div class="tip"></div>
           <div class="toast" role="status"></div>
@@ -250,7 +251,7 @@ export class StallaMap extends HTMLElement {
     // court
     const { width: cw, height: ch } = this.venue.court;
     const court = document.createElementNS(SVG_NS, "rect");
-    Object.entries({ x: -cw / 2, y: -ch / 2, width: cw, height: ch, rx: 4, fill: "#c99a63" }).forEach(([k, v]) =>
+    Object.entries({ x: -cw / 2, y: -ch / 2, width: cw, height: ch, rx: 3, fill: "#25262b", stroke: "rgba(255,255,255,0.14)", "stroke-width": 1 }).forEach(([k, v]) =>
       court.setAttribute(k, String(v)),
     );
     frag.appendChild(court);
@@ -260,10 +261,14 @@ export class StallaMap extends HTMLElement {
       `M0 ${-ch / 2}V${ch / 2} M${-cw / 2} -24H${-cw / 2 + 57}V24H${-cw / 2} M${cw / 2} -24H${cw / 2 - 57}V24H${cw / 2}` +
         ` M18 0A18 18 0 1 1 -18 0A18 18 0 1 1 18 0`,
     );
-    lines.setAttribute("stroke", "rgba(255,255,255,0.8)");
-    lines.setAttribute("stroke-width", "1.2");
+    lines.setAttribute("stroke", "rgba(255,255,255,0.1)");
+    lines.setAttribute("stroke-width", "1");
     lines.setAttribute("fill", "none");
     frag.appendChild(lines);
+    const courtLabel = document.createElementNS(SVG_NS, "text");
+    courtLabel.setAttribute("class", "court-label");
+    courtLabel.textContent = "COURT";
+    frag.appendChild(courtLabel);
 
     for (const sec of this.venue.sections) {
       const path = document.createElementNS(SVG_NS, "path");
@@ -276,7 +281,7 @@ export class StallaMap extends HTMLElement {
       label.setAttribute("class", "sec-label");
       label.setAttribute("x", sec.center.x.toFixed(1));
       label.setAttribute("y", sec.center.y.toFixed(1));
-      label.textContent = this.bestValue.has(sec.id) ? `★${sec.id}` : sec.id;
+      label.textContent = sec.id;
       frag.appendChild(label);
       this.secEls.set(sec.id, { path, label });
     }
@@ -339,9 +344,9 @@ export class StallaMap extends HTMLElement {
       const usable = this.sectionUsable(sec);
       const color = this.heat ? heatColor(Math.log(sec.price / min) / Math.log(max / min)) : TIER_COLOR[sec.tier];
       el.path.setAttribute("fill", color);
-      el.path.setAttribute("stroke", this.focused === sec ? "#ffffff" : "rgba(255,255,255,0.18)");
-      el.path.setAttribute("stroke-width", this.focused === sec ? "1.6" : "0.8");
-      el.path.setAttribute("fill-opacity", this.seatsShown ? (usable ? "0.10" : "0.04") : usable ? "0.88" : "0.16");
+      el.path.setAttribute("stroke", this.focused === sec ? "rgba(255,255,255,0.7)" : "none");
+      el.path.setAttribute("stroke-width", "1");
+      el.path.setAttribute("fill-opacity", this.seatsShown ? (usable ? "0.07" : "0.03") : usable ? "0.92" : "0.22");
       el.label.style.opacity = this.seatsShown ? "0" : usable ? "1" : "0.35";
     }
   }
@@ -376,45 +381,37 @@ export class StallaMap extends HTMLElement {
       if (b.maxX < x0 || b.minX > x1 || b.maxY < y0 || b.minY > y1) continue;
       const usable = sec.price <= this.budget;
       const runs = this.runsFor(sec);
-      const base = TIER_COLOR[sec.tier];
+      const base = sec.tier === "courtside" ? SEAT.courtside : SEAT.open;
       for (const seat of sec.seats) {
         if (this.selected.has(seat.id)) {
           mine.push(seat);
           continue;
         }
         const st = this.service.state(seat.id);
-        if (st.kind === "sold") push("#262b3d", seat);
-        else if (st.kind === "held") push(st.sessionId === this.sessionId ? "#ffffff" : "#f5b544", seat);
-        else if (!usable || !runs.has(seat.id)) push(base + "40", seat);
+        if (st.kind === "sold") push(SEAT.sold, seat);
+        else if (st.kind === "held") push(st.sessionId === this.sessionId ? SEAT.mine : SEAT.held, seat);
+        else if (!usable || !runs.has(seat.id)) push(SEAT.dim, seat);
         else push(base, seat);
       }
     }
     for (const [color, seats] of buckets) {
       ctx.fillStyle = color;
       ctx.beginPath();
-      for (const s of seats) {
-        ctx.moveTo(s.x + SEAT_R, s.y);
-        ctx.arc(s.x, s.y, SEAT_R, 0, Math.PI * 2);
-      }
+      for (const s of seats) ctx.roundRect(s.x - SEAT_HALF, s.y - SEAT_HALF, SEAT_HALF * 2, SEAT_HALF * 2, 0.9);
       ctx.fill();
     }
     if (mine.length) {
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#ff7a45";
-      ctx.lineWidth = 1.4;
-      for (const s of mine) {
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, SEAT_R + 0.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-    if (this.hoverSeat && !this.selected.has(this.hoverSeat.id)) {
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1;
+      ctx.fillStyle = SEAT.mine;
       ctx.beginPath();
-      ctx.arc(this.hoverSeat.x, this.hoverSeat.y, SEAT_R + 1.4, 0, Math.PI * 2);
-      ctx.stroke();
+      for (const s of mine) ctx.roundRect(s.x - SEAT_HALF, s.y - SEAT_HALF, SEAT_HALF * 2, SEAT_HALF * 2, 0.9);
+      ctx.fill();
+    }
+    if (this.hoverSeat) {
+      const h = this.hoverSeat;
+      ctx.fillStyle = this.selected.has(h.id) ? SEAT.mine : "#f4f4f6";
+      ctx.beginPath();
+      ctx.roundRect(h.x - SEAT_HALF, h.y - SEAT_HALF, SEAT_HALF * 2, SEAT_HALF * 2, 0.9);
+      ctx.fill();
     }
   }
 
@@ -502,7 +499,7 @@ export class StallaMap extends HTMLElement {
 
   private seatAt(wx: number, wy: number): Seat | undefined {
     let best: Seat | undefined;
-    let bestD = SEAT_R * 1.6;
+    let bestD = SEAT_HALF * 2;
     for (const sec of this.venue.sections) {
       const b = sec.bounds;
       if (wx < b.minX - 4 || wx > b.maxX + 4 || wy < b.minY - 4 || wy > b.maxY + 4) continue;
@@ -539,8 +536,8 @@ export class StallaMap extends HTMLElement {
     }
     const open = openCount(sec, this.availableToMe);
     this.tip.innerHTML = seat
-      ? `<b>${esc(sec.label)} · Row ${seat.row} · Seat ${seat.number}</b>${money(sec.price)} · ${this.seatStatusText(seat.id)}`
-      : `<b>${esc(sec.label)}</b>from ${money(sec.price)} · ${open} open${this.bestValue.has(sec.id) ? ' · <span class="best">★ Best value</span>' : ""}`;
+      ? `<b>${seat.row} - ${seat.number}</b><span class="sub">${money(sec.price)} · ${this.seatStatusText(seat.id)}</span>`
+      : `<b>${esc(sec.label)}</b><span class="sub">from ${money(sec.price)} · ${open} open</span>`;
     this.tip.style.left = `${sx}px`;
     this.tip.style.top = `${sy}px`;
     this.tip.style.opacity = "1";
@@ -549,7 +546,7 @@ export class StallaMap extends HTMLElement {
   private seatStatusText(id: string) {
     if (this.selected.has(id)) return "Yours";
     const st = this.service.state(id);
-    return st.kind === "open" ? "Open" : st.kind === "sold" ? "Sold" : st.sessionId === this.sessionId ? "Held by you" : "Someone's holding it";
+    return st.kind === "open" ? "Available" : st.kind === "sold" ? "Reserved" : st.sessionId === this.sessionId ? "Held by you" : "On hold";
   }
 
   private onTap(sx: number, sy: number) {
@@ -679,63 +676,67 @@ export class StallaMap extends HTMLElement {
     const total = selected.reduce((sum, s) => sum + this.sectionById.get(s.sectionId)!.price, 0);
     const parts: string[] = [];
     parts.push(
-      `<div class="event"><small>${esc(this.venue.name)}</small><h2>${esc(this.eventInfo.name)}</h2><p>${esc(this.eventInfo.date)}</p></div>`,
+      `<div class="event"><div class="cap-label">${esc(this.venue.name)}</div><h2>${esc(this.eventInfo.name)}</h2><p>${esc(this.eventInfo.date)}</p></div><div class="rule"></div>`,
     );
 
     if (!sec) {
       const tiers: [Tier, string][] = [["courtside", "Courtside"], ["lower", "Lower Bowl"], ["upper", "Upper Level"]];
-      const ranges = tiers.map(([t, name]) => {
-        const p = this.venue.sections.filter((s) => s.tier === t).map((s) => s.price);
+      const rows = tiers.map(([t, name]) => {
+        const secs = this.venue.sections.filter((s) => s.tier === t);
+        const p = secs.map((s) => s.price);
         const lo = Math.min(...p);
         const hi = Math.max(...p);
-        return `<div class="row"><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${TIER_COLOR[t]};margin-right:8px"></i>${name}</span><span class="muted">${lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`}</span></div>`;
+        const open = secs.reduce((n, s) => n + openCount(s, this.availableToMe), 0);
+        const total = secs.reduce((n, s) => n + s.seats.length, 0);
+        const last = open / total < 0.25 ? '<span class="tag">Last seats</span>' : "";
+        return `<div class="zone"><span class="name"><i style="background:${TIER_COLOR[t]}"></i>${name}</span>${last}<span class="amt">${lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`}</span></div>`;
       });
       const best = [...this.bestValue].map((id) => {
         const s = this.sectionById.get(id)!;
-        return `<button class="seat-line" data-action="focus" data-id="${s.id}"><span>★ ${esc(s.label)}</span><span class="muted">${money(s.price)}</span></button>`;
+        return `<button class="zone link" data-action="focus" data-id="${s.id}"><span class="name">${esc(s.label)}</span><span class="amt">${money(s.price)}</span></button>`;
       });
       parts.push(
-        `<div class="hint card"><b>Tap a section to zoom in</b><span>Pick seats, then preview the view from that exact seat.</span></div>`,
-        `<div class="card" style="display:flex;flex-direction:column;gap:8px">${ranges.join("")}</div>`,
-        `<div class="list" style="display:flex;flex-direction:column;gap:6px"><small class="muted">BEST VALUE</small>${best.join("")}</div>`,
+        `<div><div class="cap-label">Choose seat zone</div><p class="hint" style="margin-top:6px">Tap a section on the map to see its seats and the view from them.</p></div>`,
+        `<div class="zones">${rows.join("")}</div>`,
+        `<div><div class="cap-label">Best value</div><div class="zones">${best.join("")}</div></div>`,
       );
     } else {
       const open = openCount(sec, this.availableToMe);
+      const few = open < 25 ? ' · <span class="tag">Last seats</span>' : "";
       parts.push(
-        `<div class="card"><div class="row"><div><div class="muted">${esc(sec.label)}</div><div class="price">${money(sec.price)}<span class="muted" style="font-size:13px;font-weight:400"> / seat</span></div></div>${this.bestValue.has(sec.id) ? '<span class="badge">★ Best value</span>' : ""}</div><div class="muted" style="margin-top:4px">${open} seats open · ${sec.rows.length} rows</div></div>`,
+        `<div class="sec-head"><div><h3>${esc(sec.label)}</h3><div class="meta">${open} available · ${sec.rows.length} rows${few}</div></div><div class="price">${money(sec.price)} <small>/ seat</small></div></div>`,
         `<div data-slot="view"></div>`,
         this.hold
           ? ""
-          : `<button class="btn ghost" data-action="best">Find best ${this.group} seat${this.group > 1 ? "s" : ""} together</button>`,
+          : `<button class="textlink" data-action="best">Find best ${this.group} seat${this.group > 1 ? "s" : ""} together</button>`,
       );
     }
 
     if (selected.length) {
       parts.push(
-        `<div class="seats"><small class="muted">YOUR SEATS</small>${selected
+        `<div><div class="cap-label">Your seats</div><div class="seats">${selected
           .map((s) => {
             const p = this.sectionById.get(s.sectionId)!.price;
-            return `<div class="seat-line"><span>${s.sectionId} · Row ${s.row} · Seat ${s.number}</span><span>${money(p)}${this.hold ? "" : ` <button data-action="remove" data-id="${s.id}" aria-label="Remove">×</button>`}</span></div>`;
+            return `<div class="seat-line"><span><i class="sq"></i>${s.sectionId} · Row ${s.row} · Seat ${s.number}</span><span>${money(p)}${this.hold ? "" : `<button data-action="remove" data-id="${s.id}" aria-label="Remove">×</button>`}</span></div>`;
           })
-          .join("")}</div>`,
+          .join("")}</div></div>`,
       );
     }
     this.panelBody.innerHTML = parts.join("");
     const slot = this.panelBody.querySelector('[data-slot="view"]');
     if (slot) {
       slot.replaceWith(this.viewWrap);
-      this.viewSeatId = this.viewSeatId; // keep cached render if seat unchanged
       requestAnimationFrame(() => this.renderView());
     }
 
     if (this.hold) {
-      this.footer.innerHTML = `<div class="row"><span>Seats held for you</span><span class="timer"></span></div>
+      this.footer.innerHTML = `<div class="total"><span class="cap-label">Held for you</span><span class="timer"></span></div>
         <button class="btn primary" data-action="checkout">Checkout · ${money(total)}</button>
         <button class="btn ghost" data-action="release">Release seats</button>`;
       this.tickTimer();
     } else {
-      this.footer.innerHTML = `<div class="row"><span class="muted">${selected.length} seat${selected.length === 1 ? "" : "s"}</span><span class="price" style="font-size:18px">${money(total)}</span></div>
-        <button class="btn primary" data-action="hold" ${selected.length ? "" : "disabled"}>Hold seats for 10 min</button>`;
+      this.footer.innerHTML = `<div class="total"><span class="cap-label">${selected.length} seat${selected.length === 1 ? "" : "s"}</span><span class="price">${money(total)}</span></div>
+        <button class="btn primary" data-action="hold" ${selected.length ? "" : "disabled"}>Hold seats · 10 min</button>`;
     }
   }
 
@@ -842,20 +843,22 @@ export class StallaMap extends HTMLElement {
     if (!this.hold) return;
     const hold = this.hold;
     const seats = hold.seatIds.map((id) => this.seatById.get(id)!);
+    // Clear local hold state first so the confirm's own seat updates aren't read as "lost" seats.
+    clearInterval(this.timerIv);
+    this.hold = undefined;
+    this.selected.clear();
     if (!this.service.confirm(hold.id)) {
       this.endHold();
       this.toast("Your hold expired before checkout");
       return;
     }
-    clearInterval(this.timerIv);
-    this.hold = undefined;
     this.dispatch("checkout:ready", { holdId: hold.id, seatIds: hold.seatIds });
-    this.doneEl.innerHTML = `<div class="done-inner"><h2 style="margin:0">You're going! 🎉</h2><p class="muted" style="margin:0">${esc(this.eventInfo.name)} · ${esc(this.eventInfo.date)}</p>${seats
+    this.doneEl.innerHTML = `<div class="done-inner"><h2>You're in</h2><p class="hint" style="text-align:center">${esc(this.eventInfo.name)} · ${esc(this.eventInfo.date)}</p>${seats
       .map(
         (s, i) =>
-          `<div class="ticket" style="animation-delay:${i * 90}ms"><div><small>${esc(this.venue.name)}</small><div class="big">Section ${s.sectionId}</div><div>Row ${s.row} · Seat ${s.number}</div></div><div class="stub"></div></div>`,
+          `<div class="ticket" style="animation-delay:${i * 90}ms"><div class="top"><div class="ev">${esc(this.venue.name)}</div><div class="seat"><div><small>Section</small><b>${s.sectionId}</b></div><div><small>Row</small><b>${s.row}</b></div><div><small>Seat</small><b>${s.number}</b></div></div></div><div class="perf"></div><div class="bars"></div></div>`,
       )
-      .join("")}<button class="btn primary" data-action="done">Done</button><p class="muted" style="margin:0;font-size:12px">Demo checkout: no payment taken. In production the venue's own checkout takes payment, then confirms the hold.</p></div>`;
+      .join("")}<button class="btn primary" data-action="done">Done</button><p class="hint" style="text-align:center;font-size:12px">Demo checkout, no payment taken. In production the venue's own checkout takes payment, then confirms the hold.</p></div>`;
     this.doneEl.hidden = false;
   }
 
