@@ -29,9 +29,10 @@ Reply with ONLY a JSON object: {"name": string, "capacity": number, "courtside":
 function estimate(description: string): ImportResult {
   const m = description.replace(/,/g, "").match(/(\d{3,6})\s*(?:seats?|capacity|people|cap)?/i);
   const target = m ? Number(m[1]) : 4000;
+  const prices = [...description.matchAll(/\$\s?(\d{2,4})/g)].map((x) => Number(x[1]));
   return {
     name: "Imported venue",
-    options: fitArena(target),
+    options: fitArena(target, { courtside: !/(no|without)\s+courtside/i.test(description), maxPrice: prices.length > 1 ? Math.max(...prices) : undefined }),
     notes: `Fitted the arena template to about ${Math.min(target, maxCapacity()).toLocaleString()} seats. Add an ANTHROPIC_API_KEY to read tiers and layout from a description or image.`,
     source: "estimate",
   };

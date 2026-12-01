@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
+import { SITE } from "../config";
 import { useMe } from "../session";
 import { Copy, Icon, useToast } from "../ui";
 
@@ -75,10 +76,34 @@ export function Login() {
   const nav = useNavigate();
   const { busy, run } = useSubmit();
   const [f, setF] = useState({ email: "", password: "" });
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+
+  if (challenge)
+    return (
+      <Frame title="Two-step check" sub="Open your authenticator app and enter the 6-digit code.">
+        <form className="form" onSubmit={run(async () => {
+          await api("/auth/login/2fa", { method: "POST", body: { challenge, code } });
+          await refresh();
+          nav("/");
+        })}>
+          <div className="field">
+            <label htmlFor="code">Code</label>
+            <input id="code" className="input mono" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={8} required value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ""))} />
+          </div>
+          <button className="btn solid" disabled={busy || code.length < 6}>
+            {busy ? "Checking…" : "Verify and sign in"} <span className="chev">›››</span>
+          </button>
+        </form>
+        <button className="link" onClick={() => (setChallenge(null), setCode(""))}>Back</button>
+      </Frame>
+    );
+
   return (
     <Frame title="Sign in" sub="Welcome back to your box office.">
       <form className="form" onSubmit={run(async () => {
-        await api("/auth/login", { method: "POST", body: f });
+        const out = await api<{ twoFactor: boolean; challenge?: string }>("/auth/login", { method: "POST", body: f });
+        if (out.twoFactor && out.challenge) return setChallenge(out.challenge);
         await refresh();
         nav("/");
       })}>
@@ -87,16 +112,101 @@ export function Login() {
           <input id="email" className="input" type="email" autoComplete="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         </div>
         <div className="field">
-          <label htmlFor="pw">Password</label>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <label htmlFor="pw">Password</label>
+            <Link className="link" to="/forgot">Forgot it?</Link>
+          </div>
           <input id="pw" className="input" type="password" autoComplete="current-password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
         </div>
         <button className="btn solid" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"} <span className="chev">›››</span>
         </button>
       </form>
+      <div className="or"><span>or</span></div>
+      <Link className="btn line" to="/try">Explore with a demo account</Link>
       <p className="muted" style={{ margin: 0 }}>
         New to Stalla? <Link className="link" to="/signup">Create an account</Link>
       </p>
+      <a className="link" href={SITE}>Back to stalla.askpinda.com</a>
+    </Frame>
+  );
+}
+
+export function Forgot() {
+  const { busy, run } = useSubmit();
+  const [email, setEmail] = useState("");
+  const [done, setDone] = useState<{ devLink?: string } | null>(null);
+  return (
+    <Frame title="Reset password" sub="We'll email you a link that works for one hour.">
+      {done ? (
+        <>
+          <div className="callout">If an account exists for <b>{email}</b>, a reset link is on its way.</div>
+          {done.devLink && (
+            <div className="callout dev">
+              <b>Local development:</b> no email service is set up, so here is the link directly.
+              <a className="link" href={done.devLink.replace(/^https?:\/\/[^/]+/, "")} style={{ display: "block", marginTop: 8 }}>Open the reset link</a>
+            </div>
+          )}
+          <Link className="link" to="/login">Back to sign in</Link>
+        </>
+      ) : (
+        <form className="form" onSubmit={run(async () => setDone(await api("/auth/forgot", { method: "POST", body: { email } })))}>
+          <div className="field">
+            <label htmlFor="email">Work email</label>
+            <input id="email" className="input" type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <button className="btn solid" disabled={busy}>
+            {busy ? "Sending…" : "Send reset link"} <span className="chev">›››</span>
+          </button>
+          <Link className="link" to="/login">Back to sign in</Link>
+        </form>
+      )}
+    </Frame>
+  );
+}
+
+export function Reset() {
+  const { token = "" } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const { busy, run } = useSubmit();
+  const [pw, setPw] = useState("");
+  return (
+    <Frame title="New password" sub="Choose something you don't use anywhere else.">
+      <form className="form" onSubmit={run(async () => {
+        await api("/auth/reset", { method: "POST", body: { token, password: pw } });
+        toast("Password changed. Sign in with the new one.");
+        nav("/login");
+      })}>
+        <div className="field">
+          <label htmlFor="pw">Password · 10+ characters</label>
+          <input id="pw" className="input" type="password" autoComplete="new-password" minLength={10} required autoFocus value={pw} onChange={(e) => setPw(e.target.value)} />
+        </div>
+        <button className="btn solid" disabled={busy}>
+          Change password <span className="chev">›››</span>
+        </button>
+      </form>
+    </Frame>
+  );
+}
+
+/** /try: creates a demo organisation full of sample data and drops you into it. */
+export function Try() {
+  const { refresh } = useMe();
+  const nav = useNavigate();
+  const toast = useToast();
+  const started = useRef(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    api("/auth/demo", { method: "POST" })
+      .then(async () => (await refresh(), nav("/")))
+      .catch((e: Error) => (toast(e.message, true), setFailed(true)));
+  }, []);
+  return (
+    <Frame title={failed ? "Demo unavailable" : "Setting up your demo"} sub={failed ? "The demo account couldn't be created." : "Creating a venue, two events and two weeks of bookings. A few seconds."}>
+      {failed ? <Link className="btn line" to="/login">Back to sign in</Link> : <div className="skeleton" style={{ height: 60 }} />}
     </Frame>
   );
 }

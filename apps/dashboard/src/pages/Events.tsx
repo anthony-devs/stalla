@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, num, when } from "../api";
 import { can, useMe } from "../session";
 import { Empty, Head, Loading, Modal, useLoad, useToast } from "../ui";
@@ -21,14 +21,18 @@ export function Events() {
   const { data, error, reload } = useLoad(() => api<{ data: EventRow[] }>("/events"));
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ name: "", date: "", venueName: "Main Arena", maxSeats: 8 });
+  const venues = useLoad(() => api<{ data: { id: string; name: string; seats: number }[] }>("/venues"));
+  const [f, setF] = useState({ name: "", date: "", venueId: "", venueName: "Main Arena", maxSeats: 8 });
+
+  const firstVenue = venues.data?.data[0]?.id;
+  const openModal = () => (setF((x) => ({ ...x, venueId: x.venueId || firstVenue || "" })), setOpen(true));
 
   const create = async () => {
     setBusy(true);
     try {
       const ev = await api<{ id: string }>("/events", {
         method: "POST",
-        body: { name: f.name, startsAt: new Date(f.date).toISOString(), venueName: f.venueName, maxSeats: f.maxSeats },
+        body: { name: f.name, startsAt: new Date(f.date).toISOString(), ...(f.venueId ? { venueId: f.venueId } : { venueName: f.venueName }), maxSeats: f.maxSeats },
       });
       toast("Event created");
       setOpen(false);
@@ -45,7 +49,7 @@ export function Events() {
     <div className="page">
       <Head eyebrow="Box office" title="Events" sub="Every event gets its own live seat map and prices.">
         {can(me, "admin") && (
-          <button className="btn solid" onClick={() => setOpen(true)}>
+          <button className="btn solid" onClick={openModal}>
             New event <span className="chev">›››</span>
           </button>
         )}
@@ -60,7 +64,7 @@ export function Events() {
           <Empty title="No events yet">
             <span>Create your first event and it goes on sale with a ready-made arena layout.</span>
             {can(me, "admin") && (
-              <button className="btn line" onClick={() => setOpen(true)}>
+              <button className="btn line" onClick={openModal}>
                 Create event
               </button>
             )}
@@ -119,9 +123,22 @@ export function Events() {
               <input id="d" className="input" type="datetime-local" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
             </div>
             <div className="field">
-              <label htmlFor="v">Venue name</label>
-              <input id="v" className="input" value={f.venueName} onChange={(e) => setF({ ...f, venueName: e.target.value })} />
+              <label htmlFor="v">Venue</label>
+              <select id="v" className="select" value={f.venueId} onChange={(e) => setF({ ...f, venueId: e.target.value })}>
+                {(venues.data?.data ?? []).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} · {num(v.seats)} seats
+                  </option>
+                ))}
+                <option value="">New standard arena…</option>
+              </select>
             </div>
+            {!f.venueId && (
+              <div className="field">
+                <label htmlFor="vn">New venue name</label>
+                <input id="vn" className="input" value={f.venueName} onChange={(e) => setF({ ...f, venueName: e.target.value })} />
+              </div>
+            )}
             <div className="field">
               <label htmlFor="m">Max seats per order</label>
               <select id="m" className="select" value={f.maxSeats} onChange={(e) => setF({ ...f, maxSeats: Number(e.target.value) })}>
@@ -133,7 +150,7 @@ export function Events() {
               </select>
             </div>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              Uses the standard arena layout (52 sections). Custom venue maps come with the map editor.
+              Want a different layout? <Link className="link" to="/venues" onClick={() => setOpen(false)}>Build a venue</Link>, with AI setup if you like.
             </p>
             <div className="row" style={{ justifyContent: "flex-end" }}>
               <button className="btn line" onClick={() => setOpen(false)}>

@@ -215,6 +215,15 @@ export function dashboardRouter(db: Db) {
     res.json({ event: ev, sections, hasPublicKey: !!pk });
   });
 
+  // A throwaway public test key so the dashboard can show the live widget. Each call replaces the last one.
+  r.post("/events/:id/preview", developer, async (req, res) => {
+    const u = req.user!;
+    const id = uuid.parse(req.params.id);
+    if (!(await db.query("select 1 from events where id = $1 and org_id = $2", [id, u.orgId])).rowCount) throw notFound("Event");
+    await db.query("update api_keys set revoked_at = now() where org_id = $1 and label = 'Dashboard preview' and revoked_at is null", [u.orgId]);
+    res.json({ key: await createApiKey(db, u.orgId, "public", "test", "Dashboard preview") });
+  });
+
   r.patch("/events/:id/prices", admin, async (req, res) => {
     const u = req.user!;
     const id = uuid.parse(req.params.id);

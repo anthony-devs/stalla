@@ -1,8 +1,8 @@
 import { createContext, useContext } from "react";
 
 export interface Me {
-  user: { id: string; email: string; name: string; role: "owner" | "admin" | "developer" | "viewer" };
-  org: { id: string; name: string };
+  user: { id: string; email: string; name: string; role: "owner" | "admin" | "developer" | "viewer"; twoFactor: boolean };
+  org: { id: string; name: string; plan: string; demo: boolean };
 }
 export const MeCtx = createContext<{ me: Me | null; refresh: () => Promise<void> }>({ me: null, refresh: async () => {} });
 export const useMe = () => useContext(MeCtx);

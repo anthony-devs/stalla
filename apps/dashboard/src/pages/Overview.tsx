@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, money, num, when } from "../api";
 import { useMe } from "../session";
@@ -7,6 +8,69 @@ interface OverviewData {
   totals: { events: number; seats_sold: number; active_holds: number; revenue_cents: number };
   series: { day: string; seats: number }[];
   recent: { id: string; created_at: string; seats: number; event: string }[];
+  setup: { event: boolean; embed: boolean; webhook: boolean; teammate: boolean; booking: boolean };
+}
+
+function Checklist({ setup }: { setup: OverviewData["setup"] }) {
+  const steps: { done: boolean; title: string; body: string; to: string; cta: string }[] = [
+    { done: setup.event, title: "Create your first event", body: "Pick a venue, a date and prices.", to: "/events", cta: "New event" },
+    { done: setup.embed, title: "Put the seat map on your site", body: "Copy the embed code. This ticks when the widget loads with a public key.", to: "/developers", cta: "Get keys" },
+    { done: setup.booking, title: "Confirm a booking", body: "After payment, your server confirms the hold with your secret key.", to: "/developers", cta: "See how" },
+    { done: setup.webhook, title: "Add a webhook", body: "Get told about every hold and booking.", to: "/developers", cta: "Add endpoint" },
+    { done: setup.teammate, title: "Invite a teammate", body: "Give your team a role that fits.", to: "/team", cta: "Invite" },
+  ];
+  const left = steps.filter((x) => !x.done).length;
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem("stalla-checklist-hidden") === "1";
+    } catch {
+      return false;
+    }
+  });
+  if (left === 0 || hidden) return null;
+  const pct = ((steps.length - left) / steps.length) * 100;
+  return (
+    <div className="card checklist">
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <div>
+          <h3 style={{ margin: 0 }}>Getting started</h3>
+          <div className="muted" style={{ marginTop: 6 }}>{steps.length - left} of {steps.length} done</div>
+        </div>
+        <button
+          className="link"
+          onClick={() => {
+            setHidden(true);
+            try {
+              localStorage.setItem("stalla-checklist-hidden", "1");
+            } catch {
+              /* storage blocked */
+            }
+          }}
+        >
+          Hide
+        </button>
+      </div>
+      <div className="meter" style={{ margin: "14px 0 6px" }}>
+        <i style={{ width: `${pct}%`, background: "var(--select)", transition: "width .6s" }} />
+      </div>
+      <div className="steps-list">
+        {steps.map((st) => (
+          <div key={st.title} className={`stp ${st.done ? "done" : ""}`}>
+            <i className="tick">{st.done ? "✓" : ""}</i>
+            <div style={{ flex: 1 }}>
+              <b>{st.title}</b>
+              <div className="muted" style={{ fontSize: 13 }}>{st.body}</div>
+            </div>
+            {!st.done && (
+              <Link className="link" to={st.to}>
+                {st.cta}
+              </Link>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function Overview() {
@@ -26,6 +90,8 @@ export function Overview() {
           New event <span className="chev">›››</span>
         </Link>
       </Head>
+
+      <Checklist setup={o.setup} />
 
       <div className="grid stats">
         {[

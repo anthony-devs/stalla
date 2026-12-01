@@ -3,7 +3,11 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api";
 import { Audit } from "./pages/Audit";
-import { AcceptInvite, Login, Signup } from "./pages/Auth";
+import { AcceptInvite, Forgot, Login, Reset, Signup, Try } from "./pages/Auth";
+import { BillingPage } from "./pages/Billing";
+import { Settings } from "./pages/Settings";
+import { Venues } from "./pages/Venues";
+import { SITE } from "./config";
 import { Bookings } from "./pages/Bookings";
 import { Developers } from "./pages/Developers";
 import { EventDetail } from "./pages/EventDetail";
@@ -47,10 +51,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   const links = [
     { to: "/", label: "Overview", icon: Icon.home, end: true },
     { to: "/events", label: "Events", icon: Icon.events },
+    { to: "/venues", label: "Venues", icon: Icon.venue },
     { to: "/bookings", label: "Bookings", icon: Icon.tickets },
     ...(can(me, "developer") ? [{ to: "/developers", label: "Developers", icon: Icon.code }] : []),
     { to: "/team", label: "Team", icon: Icon.team },
     ...(can(me, "admin") ? [{ to: "/audit", label: "Audit log", icon: Icon.log }] : []),
+    ...(can(me, "owner") ? [{ to: "/billing", label: "Billing", icon: Icon.card }] : []),
   ];
   return (
     <div className="shell">
@@ -76,6 +82,12 @@ function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="side-foot nav">
+          <NavLink to="/settings">
+            <Icon.cog /> Settings
+          </NavLink>
+          <a href={`${SITE}/docs`} target="_blank" rel="noopener">
+            <Icon.book /> Docs
+          </a>
           <a href="#" onClick={(e) => (e.preventDefault(), toggle())}>
             <Icon.sun /> Theme
           </a>
@@ -92,7 +104,23 @@ function Shell({ children }: { children: React.ReactNode }) {
           </a>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main">
+        {me?.org.demo && (
+          <div className="demo-banner">
+            <span>You're in a demo account with sample data. It's deleted after a day.</span>
+            <button
+              className="link"
+              onClick={async () => {
+                await api("/auth/logout", { method: "POST" }).catch(() => {});
+                location.href = "/signup";
+              }}
+            >
+              Create your own free account
+            </button>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }
@@ -111,10 +139,16 @@ function App() {
       <Routes>
         <Route path="/login" element={me ? <Navigate to="/" replace /> : <Login />} />
         <Route path="/signup" element={me ? <Navigate to="/" replace /> : <Signup />} />
+        <Route path="/forgot" element={me ? <Navigate to="/" replace /> : <Forgot />} />
+        <Route path="/reset/:token" element={<Reset />} />
+        <Route path="/try" element={me ? <Navigate to="/" replace /> : <Try />} />
         <Route path="/invite/:token" element={<AcceptInvite />} />
         <Route path="/" element={authed(<Overview />)} />
         <Route path="/events" element={authed(<Events />)} />
         <Route path="/events/:id" element={authed(<EventDetail />)} />
+        <Route path="/venues" element={authed(<Venues />)} />
+        <Route path="/billing" element={authed(<BillingPage />)} />
+        <Route path="/settings" element={authed(<Settings />)} />
         <Route path="/bookings" element={authed(<Bookings />)} />
         <Route path="/developers" element={authed(<Developers />)} />
         <Route path="/team" element={authed(<Team />)} />

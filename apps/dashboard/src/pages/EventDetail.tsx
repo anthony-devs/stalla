@@ -1,12 +1,52 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, money, num, when } from "../api";
+import { BASE, api, money, num, when } from "../api";
+import { PUBLIC_API, SITE } from "../config";
 import { can, useMe } from "../session";
 import { Copy, Empty, Head, Loading, useLoad, useToast } from "../ui";
 
 interface Detail {
   event: { id: string; name: string; starts_at: string; hold_seconds: number; max_seats: number; venue: string };
   sections: { section_id: string; price_cents: number; seats: number; sold: number; held: number }[];
+}
+
+function LivePreview({ eventId }: { eventId: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const toast = useToast();
+  const load = async () => {
+    setState("loading");
+    try {
+      const { key } = await api<{ key: string }>(`/events/${eventId}/preview`, { method: "POST" });
+      await import("@stalla/widget");
+      const el = document.createElement("stalla-map");
+      el.setAttribute("api", BASE || location.origin);
+      el.setAttribute("key", key);
+      el.setAttribute("event", eventId);
+      el.setAttribute("checkout", "external");
+      el.setAttribute("theme", document.documentElement.dataset.theme ?? "dark");
+      el.style.cssText = "display:block;height:100%";
+      host.current?.replaceChildren(el);
+      setState("idle");
+    } catch (e) {
+      toast((e as Error).message, true);
+      setState("error");
+    }
+  };
+  useEffect(() => () => void host.current?.replaceChildren(), []);
+  return (
+    <div className="card">
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+        <h3 style={{ margin: 0 }}>Live preview</h3>
+        <button className="btn line sm" onClick={load} disabled={state === "loading"}>
+          {state === "loading" ? "Loading…" : "Load the live seat map"}
+        </button>
+      </div>
+      <div ref={host} className="live-frame">
+        <div className="live-empty muted">This is exactly what your buyers will see, with live holds. Press the button to load it.</div>
+      </div>
+    </div>
+  );
 }
 
 const tierOf = (id: string) => (id.startsWith("CS") ? "Courtside" : id.startsWith("1") ? "Lower Bowl" : "Upper Level");
@@ -38,7 +78,7 @@ export function EventDetail() {
   const { event, sections } = data;
   const total = tiers.reduce((a, [, t]) => ({ seats: a.seats + t.seats, sold: a.sold + t.sold, revenue: a.revenue + t.revenue }), { seats: 0, sold: 0, revenue: 0 });
   const dirty = Object.keys(edits).length > 0;
-  const embed = `<stalla-map\n  api="https://api.stalla.askpinda.com"\n  key="pk_live_…"\n  event="${event.id}">\n</stalla-map>`;
+  const embed = `<script type="module" src="${SITE}/widget.js"></script>\n\n<stalla-map\n  api="${PUBLIC_API}"\n  key="pk_live_…"\n  event="${event.id}">\n</stalla-map>`;
 
   const save = async () => {
     setSaving(true);
@@ -70,6 +110,8 @@ export function EventDetail() {
         <div className="card stat"><span className="eyebrow">Capacity</span><b>{num(total.seats)}</b></div>
         <div className="card stat"><span className="eyebrow">Sell-through</span><b>{total.seats ? ((total.sold / total.seats) * 100).toFixed(1) : 0}%</b></div>
       </div>
+
+      <LivePreview eventId={id} />
 
       <div className="card">
         <h3>By zone</h3>
