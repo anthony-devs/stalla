@@ -14,7 +14,7 @@ import {
   type Venue,
 } from "@stalla/core";
 import { Camera } from "./camera";
-import { styles } from "./styles";
+import { FONT_HREF, styles } from "./styles";
 import { renderSeatView, type ViewLayers } from "./view";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -43,6 +43,16 @@ const PALETTES: Record<Mode, Palette> = {
     court: { fill: "#ececef", stroke: "rgba(0,0,0,0.12)", lines: "rgba(0,0,0,0.08)" },
   },
 };
+
+const ICON = {
+  plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  seat: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5"/><path d="M4 11h16v5H4z"/><path d="M6 16v4M18 16v4"/></svg>',
+  card: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>',
+  qr: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',
+  down: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+};
+const CHEV = '<span class="chev">›››</span>';
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -142,6 +152,13 @@ export class StallaMap extends HTMLElement {
       this.stopCrowd = simulateCrowd(this.service, this.venue);
     }
     this.reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Fonts can't be declared inside a shadow root, so load Onest once on the page.
+    if (!document.querySelector(`link[href="${FONT_HREF}"]`)) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = FONT_HREF;
+      document.head.appendChild(link);
+    }
     this.index();
     this.build();
     this.applyTheme();
@@ -220,13 +237,13 @@ export class StallaMap extends HTMLElement {
           <svg aria-label="Venue map"><g class="world"></g></svg>
           <canvas></canvas>
           <div class="topbar">
-            <button class="chip heat" aria-pressed="false">Price view</button>
-            <label class="chip">Budget <input type="range" min="50" max="${maxPrice}" step="10" value="${maxPrice}" aria-label="Maximum price per seat"><span class="val">Any</span></label>
-            <div class="chip">Seats together <button class="step" data-d="-1" aria-label="Fewer">−</button><span class="grp">${this.group}</span><button class="step" data-d="1" aria-label="More">+</button></div>
+            <button class="pill heat" aria-pressed="false">Price view</button>
+            <label class="pill"><span class="k">Budget</span><input type="range" min="50" max="${maxPrice}" step="10" value="${maxPrice}" aria-label="Maximum price per seat"><span class="val">Any</span></label>
+            <div class="pill"><span class="k">Seats</span><button class="step" data-d="-1" aria-label="Fewer">−</button><span class="grp">${this.group}</span><button class="step" data-d="1" aria-label="More">+</button></div>
           </div>
           <div class="legend"><span><i data-k="open"></i>Available</span><span><i data-k="sold"></i>Reserved</span><span><i data-k="held"></i>On hold</span><span><i data-k="mine"></i>Selected</span></div>
-          <button class="chip back" hidden>← Back to map</button>
-          <div class="zoom"><button data-z="1.5" aria-label="Zoom in">+</button><button data-z="0.67" aria-label="Zoom out">−</button></div>
+          <button class="pill back" hidden>← Back to map</button>
+          <div class="zoom"><button class="sq-btn" data-z="1.5" aria-label="Zoom in">${ICON.plus}</button><button class="sq-btn" data-z="0.67" aria-label="Zoom out">${ICON.minus}</button></div>
           <div class="tip"></div>
           <div class="toast" role="status"></div>
         </div>
@@ -728,11 +745,10 @@ export class StallaMap extends HTMLElement {
     const selected = [...this.selected].map((id) => this.seatById.get(id)!).filter(Boolean);
     const total = selected.reduce((sum, s) => sum + this.sectionById.get(s.sectionId)!.price, 0);
     const parts: string[] = [];
-    parts.push(
-      `<div class="event"><div class="cap-label">${esc(this.venue.name)}</div><h2>${esc(this.eventInfo.name)}</h2><p>${esc(this.eventInfo.date)}</p></div><div class="rule"></div>`,
-    );
+    const eventLine = `<div class="event-line">${esc(this.eventInfo.name)} · ${esc(this.eventInfo.date)}</div>`;
 
     if (!sec) {
+      parts.push(`<div class="head">${eventLine}<h2 class="title">Choose seat zone</h2></div>`);
       const tiers: [Tier, string][] = [["courtside", "Courtside"], ["lower", "Lower Bowl"], ["upper", "Upper Level"]];
       const rows = tiers.map(([t, name]) => {
         const secs = this.venue.sections.filter((s) => s.tier === t);
@@ -740,37 +756,36 @@ export class StallaMap extends HTMLElement {
         const lo = Math.min(...p);
         const hi = Math.max(...p);
         const open = secs.reduce((n, s) => n + openCount(s, this.availableToMe), 0);
-        const total = secs.reduce((n, s) => n + s.seats.length, 0);
-        const last = open / total < 0.25 ? '<span class="tag">Last seats</span>' : "";
+        const all = secs.reduce((n, s) => n + s.seats.length, 0);
+        const last = open / all < 0.25 ? '<span class="tag">Last seats</span>' : "";
         return `<div class="zone"><span class="name"><i style="background:${this.pal.tier[t]}"></i>${name}</span>${last}<span class="amt">${lo === hi ? money(lo) : `${money(lo)} – ${money(hi)}`}</span></div>`;
       });
       const best = [...this.bestValue].map((id) => {
         const s = this.sectionById.get(id)!;
-        return `<button class="zone link" data-action="focus" data-id="${s.id}"><span class="name">${esc(s.label)}</span><span class="amt">${money(s.price)}</span></button>`;
+        return `<button class="zone link-row" data-action="focus" data-id="${s.id}"><span class="name">${esc(s.label)}</span><span class="amt">${money(s.price)}</span></button>`;
       });
       parts.push(
-        `<div><div class="cap-label">Choose seat zone</div><p class="hint" style="margin-top:6px">Tap a section on the map to see its seats and the view from them.</p></div>`,
         `<div class="zones">${rows.join("")}</div>`,
-        `<div><div class="cap-label">Best value</div><div class="zones">${best.join("")}</div></div>`,
+        `<div><div class="eyebrow">Best value</div><div class="zones">${best.join("")}</div></div>`,
+        `<p class="hint">Tap a section on the map to see its seats and the view from them.</p>`,
       );
     } else {
       const open = openCount(sec, this.availableToMe);
-      const few = open < 25 ? ' · <span class="tag">Last seats</span>' : "";
+      const links = `<div class="head-links"><button class="link" data-action="back">Back to map</button>${
+        this.hold ? "" : `<button class="link" data-action="best">Best ${this.group} together</button>`
+      }</div>`;
       parts.push(
-        `<div class="sec-head"><div><h3>${esc(sec.label)}</h3><div class="meta">${open} available · ${sec.rows.length} rows${few}</div></div><div class="price">${money(sec.price)} <small>/ seat</small></div></div>`,
+        `<div class="head">${eventLine}<div class="head-row"><h2 class="title">${esc(sec.label)}</h2>${links}</div><div class="meta"><span><b>${money(sec.price)}</b> / seat</span><span><b>${open}</b> available</span><span><b>${sec.rows.length}</b> rows</span>${open < 25 ? '<span class="tag" style="margin:0">Last seats</span>' : ""}</div></div>`,
         `<div data-slot="view"></div>`,
-        this.hold
-          ? ""
-          : `<button class="textlink" data-action="best">Find best ${this.group} seat${this.group > 1 ? "s" : ""} together</button>`,
       );
     }
 
     if (selected.length) {
       parts.push(
-        `<div><div class="cap-label">Your seats</div><div class="seats">${selected
+        `<div><div class="eyebrow">Your seats</div><div class="seats">${selected
           .map((s) => {
             const p = this.sectionById.get(s.sectionId)!.price;
-            return `<div class="seat-line"><span><i class="sq"></i>${s.sectionId} · Row ${s.row} · Seat ${s.number}</span><span>${money(p)}${this.hold ? "" : `<button data-action="remove" data-id="${s.id}" aria-label="Remove">×</button>`}</span></div>`;
+            return `<div class="seat-line"><span><i class="sq"></i>${s.sectionId} · Row ${s.row} · Seat ${s.number}</span><span><span class="amt">${money(p)}</span>${this.hold ? "" : `<button data-action="remove" data-id="${s.id}" aria-label="Remove">×</button>`}</span></div>`;
           })
           .join("")}</div></div>`,
       );
@@ -783,13 +798,13 @@ export class StallaMap extends HTMLElement {
     }
 
     if (this.hold) {
-      this.footer.innerHTML = `<div class="total"><span class="cap-label">Held for you</span><span class="timer"></span></div>
-        <button class="btn primary" data-action="checkout">Checkout · ${money(total)}</button>
-        <button class="btn ghost" data-action="release">Release seats</button>`;
+      this.footer.innerHTML = `<div class="total"><span class="eyebrow">Held for you</span><span class="timer"></span></div>
+        <button class="cta" data-action="checkout"><span class="ico">${ICON.card}</span><span class="lbl">Checkout · ${money(total)}</span>${CHEV}</button>
+        <button class="ghost" data-action="release">Release seats</button>`;
       this.tickTimer();
     } else {
-      this.footer.innerHTML = `<div class="total"><span class="cap-label">${selected.length} seat${selected.length === 1 ? "" : "s"}</span><span class="price">${money(total)}</span></div>
-        <button class="btn primary" data-action="hold" ${selected.length ? "" : "disabled"}>Hold seats · 10 min</button>`;
+      this.footer.innerHTML = `<div class="total"><span class="eyebrow">${selected.length} seat${selected.length === 1 ? "" : "s"}</span><span class="sum">${money(total)}</span></div>
+        <button class="cta" data-action="hold" ${selected.length ? "" : "disabled"}><span class="ico">${ICON.seat}</span><span class="lbl">Hold seats for 10 min</span>${CHEV}</button>`;
     }
   }
 
@@ -803,6 +818,12 @@ export class StallaMap extends HTMLElement {
         if (s) this.focusSection(s);
         break;
       }
+      case "back":
+        this.focused = undefined;
+        this.styleSections();
+        this.cam.animateTo(this.overview(), 600, this.reduceMotion);
+        this.renderPanel();
+        break;
       case "remove":
         this.selected.delete(id);
         this.viewSeatId = "";
@@ -906,13 +927,50 @@ export class StallaMap extends HTMLElement {
       return;
     }
     this.dispatch("checkout:ready", { holdId: hold.id, seatIds: hold.seatIds });
-    this.doneEl.innerHTML = `<div class="done-inner"><h2>You're in</h2><p class="hint" style="text-align:center">${esc(this.eventInfo.name)} · ${esc(this.eventInfo.date)}</p>${seats
-      .map(
-        (s, i) =>
-          `<div class="ticket" style="animation-delay:${i * 90}ms"><div class="top"><div class="ev">${esc(this.venue.name)}</div><div class="seat"><div><small>Section</small><b>${s.sectionId}</b></div><div><small>Row</small><b>${s.row}</b></div><div><small>Seat</small><b>${s.number}</b></div></div></div><div class="perf"></div><div class="bars"></div></div>`,
-      )
-      .join("")}<button class="btn primary" data-action="done">Done</button><p class="hint" style="text-align:center;font-size:12px">Demo checkout, no payment taken. In production the venue's own checkout takes payment, then confirms the hold.</p></div>`;
+    const [home, away] = this.eventInfo.name.split(/\s+vs\.?\s+/i);
+    const [day, time] = this.eventInfo.date.split(" · ");
+    const groups = new Map<string, Seat[]>();
+    for (const st of seats) {
+      const k = `${st.sectionId}|${st.row}`;
+      groups.set(k, [...(groups.get(k) ?? []), st]);
+    }
+    const tickets = [...groups.values()].map((g, i) => {
+      const art = this.snapshot(g[0]!);
+      return `<div class="ticket" style="animation-delay:${i * 100}ms"><div class="art" style="background-image:url(${art})"></div>
+        <div class="route"><div class="a">${esc(home ?? this.eventInfo.name)}</div><div class="path"><span></span>vs</div><div class="b">${esc(away ?? "")}</div></div>
+        <div class="perf"></div>
+        <div class="when"><b>${esc(day ?? "")}</b><b>${esc(time ?? "")}</b></div>
+        <div class="rows"><div><small>Section</small><b>${g[0]!.sectionId}</b></div><div><small>Row</small><b>${g[0]!.row}</b></div><div class="r"><small>Seat${g.length > 1 ? "s" : ""}</small><b>${g.map((x) => x.number).join(", ")}</b></div></div>
+        <div class="perf"></div>
+        <div class="bars"></div></div>`;
+    });
+    this.doneEl.innerHTML = `<div class="done-inner"><div class="done-head"><h2>Your tickets</h2><span class="eyebrow">${esc(this.venue.name)}</span></div>${tickets.join("")}
+      <div class="bar"><button class="round" aria-label="Save tickets">${ICON.down}</button><button class="wide"><span class="ico">${ICON.qr}</span>Show QR code${CHEV}</button></div>
+      <button class="ghost" data-action="done">Done</button>
+      <p class="fine">Demo checkout, no payment taken. In production the venue's own checkout takes payment, then confirms the hold.</p></div>`;
+    // Put the side notches exactly on the first perforation line.
+    requestAnimationFrame(() =>
+      this.doneEl.querySelectorAll<HTMLElement>(".ticket").forEach((t) => {
+        const perf = t.querySelector<HTMLElement>(".perf");
+        if (perf) t.style.setProperty("--c1", `${perf.offsetTop + 1}px`);
+      }),
+    );
     this.doneEl.hidden = false;
+  }
+
+  /** Flattens the view-from-seat layers into one image for the ticket header. */
+  private snapshot(seat: Seat): string {
+    const w = 340;
+    const h = 132;
+    const mk = () => document.createElement("canvas");
+    const layers = { far: mk(), court: mk(), near: mk() };
+    renderSeatView(layers, this.venue, seat, (id) => this.service.state(id), w, h, 2);
+    const out = mk();
+    out.width = w * 2;
+    out.height = h * 2;
+    const ctx = out.getContext("2d")!;
+    for (const c of [layers.far, layers.court, layers.near]) ctx.drawImage(c, 0, 0);
+    return out.toDataURL("image/jpeg", 0.86);
   }
 
   // ---------- misc ----------
