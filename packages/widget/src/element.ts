@@ -1,4 +1,5 @@
 import {
+  frontLabel,
   LocalHoldService,
   bestTogether,
   findTogether,
@@ -381,7 +382,7 @@ export class StallaMap extends HTMLElement {
     frag.appendChild(lines);
     const courtLabel = document.createElementNS(SVG_NS, "text");
     courtLabel.setAttribute("class", "court-label");
-    courtLabel.textContent = "COURT";
+    courtLabel.textContent = ({ court: "COURT", stage: "STAGE", pitch: "PITCH", open: "FLOOR" } as Record<string, string>)[this.venue.floor ?? "court"] ?? "COURT";
     frag.appendChild(courtLabel);
 
     for (const sec of this.venue.sections) {
@@ -794,7 +795,7 @@ export class StallaMap extends HTMLElement {
 
     if (!sec) {
       parts.push(`<div class="head">${eventLine}<h2 class="title">Choose seat zone</h2></div>`);
-      const tiers: [Tier, string][] = [["courtside", "Courtside"], ["lower", "Lower Bowl"], ["upper", "Upper Level"]];
+      const tiers: [Tier, string][] = [["courtside", frontLabel(this.venue.floor)], ["lower", "Lower Bowl"], ["upper", "Upper Level"]];
       const rows = tiers.map(([t, name]) => {
         const secs = this.venue.sections.filter((s) => s.tier === t);
         const p = secs.map((s) => s.price);

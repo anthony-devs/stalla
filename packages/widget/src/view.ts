@@ -119,7 +119,79 @@ export function renderSeatView(
   };
   drawDots(far, farDots);
 
-  // --- court layer: floor + hardwood + lines
+  // --- floor layer: what the seat looks down on
+  drawFloor(venue.floor ?? "court", court, project, w, h);
+
+  // --- near layer: rows in front of you, big and soft
+  drawDots(near, nearDots);
+  const shade = near.createLinearGradient(0, h * 0.7, 0, h);
+  shade.addColorStop(0, "rgba(0,0,0,0)");
+  shade.addColorStop(1, "rgba(0,0,0,0.45)");
+  near.fillStyle = shade;
+  near.fillRect(0, h * 0.7, w, h * 0.3);
+}
+
+
+function drawFloor(kind: string, court: CanvasRenderingContext2D, project: Proj, w: number, h: number) {
+  poly(court, project, [[-190, -122, 0], [190, -122, 0], [190, 122, 0], [-190, 122, 0]], "#1f2026");
+  if (kind === "pitch") {
+    const g = court.createLinearGradient(0, h * 0.4, 0, h);
+    g.addColorStop(0, "#3f6b4a");
+    g.addColorStop(1, "#4d7d57");
+    poly(court, project, [[-150, -90, 0], [150, -90, 0], [150, 90, 0], [-150, 90, 0]], g);
+    court.strokeStyle = "rgba(255,255,255,0.7)";
+    court.lineWidth = 1.2;
+    line(court, project, [[-150, -90], [150, -90], [150, 90], [-150, 90], [-150, -90]]);
+    line(court, project, [[0, -90], [0, 90]]);
+    line(court, project, circle(0, 0, 20));
+    for (const sx of [-1, 1]) {
+      line(court, project, [[sx * 150, -44], [sx * 112, -44], [sx * 112, 44], [sx * 150, 44]]);
+      line(court, project, [[sx * 150, -20], [sx * 134, -20], [sx * 134, 20], [sx * 150, 20]]);
+      poly(court, project, [[sx * 150, -12, 0.1], [sx * 156, -12, 0.1], [sx * 156, 12, 0.1], [sx * 150, 12, 0.1]], "rgba(255,255,255,0.45)");
+    }
+    return;
+  }
+  if (kind === "stage") {
+    // Floor in front of a raised stage at the left end, with soft light cones.
+    const f = court.createLinearGradient(0, h * 0.4, 0, h);
+    f.addColorStop(0, "#2a2833");
+    f.addColorStop(1, "#33303d");
+    poly(court, project, [[-120, -110, 0], [150, -110, 0], [150, 110, 0], [-120, 110, 0]], f);
+    for (const y of [-70, -35, 0, 35, 70]) {
+      const apex = project([-150, y, 70]);
+      const l = project([-60, y - 22, 0]);
+      const r = project([-60, y + 22, 0]);
+      if (apex && l && r) {
+        court.fillStyle = "rgba(165,160,255,0.10)";
+        court.beginPath();
+        court.moveTo(apex[0], apex[1]);
+        court.lineTo(l[0], l[1]);
+        court.lineTo(r[0], r[1]);
+        court.closePath();
+        court.fill();
+      }
+    }
+    const top = court.createLinearGradient(0, h * 0.3, 0, h * 0.6);
+    top.addColorStop(0, "#5b5470");
+    top.addColorStop(1, "#7a7196");
+    poly(court, project, [[-180, -70, 9], [-118, -70, 9], [-118, 70, 9], [-180, 70, 9]], top);
+    poly(court, project, [[-118, -70, 9], [-118, 70, 9], [-118, 70, 0], [-118, -70, 0]], "#2d2a38");
+    court.strokeStyle = "rgba(255,255,255,0.35)";
+    court.lineWidth = 1.2;
+    line(court, project, [[-118, -70], [-118, 70]]);
+    return;
+  }
+  if (kind === "open") {
+    const f = court.createLinearGradient(0, h * 0.4, 0, h);
+    f.addColorStop(0, "#34353d");
+    f.addColorStop(1, "#40414b");
+    poly(court, project, [[-150, -95, 0], [150, -95, 0], [150, 95, 0], [-150, 95, 0]], f);
+    court.strokeStyle = "rgba(255,255,255,0.12)";
+    court.lineWidth = 1;
+    for (let x = -150; x <= 150; x += 30) line(court, project, [[x, -95], [x, 95]]);
+    for (let y = -90; y <= 90; y += 30) line(court, project, [[-150, y], [150, y]]);
+    return;
+  }
   poly(court, project, [[-190, -122, 0], [190, -122, 0], [190, 122, 0], [-190, 122, 0]], "#1f2026");
   const wood = court.createLinearGradient(0, h * 0.4, 0, h);
   wood.addColorStop(0, "#9e8668");
@@ -153,14 +225,6 @@ export function renderSeatView(
     court.textAlign = "center";
     court.fillText("STALLA", logo[0], logo[1] + 4);
   }
-
-  // --- near layer: rows in front of you, big and soft
-  drawDots(near, nearDots);
-  const shade = near.createLinearGradient(0, h * 0.7, 0, h);
-  shade.addColorStop(0, "rgba(0,0,0,0)");
-  shade.addColorStop(1, "rgba(0,0,0,0.45)");
-  near.fillStyle = shade;
-  near.fillRect(0, h * 0.7, w, h * 0.3);
 }
 
 type Proj = (p: V3) => [number, number, number] | null;

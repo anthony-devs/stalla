@@ -4,6 +4,7 @@ import { notFound } from "./errors";
 
 type LayoutSection = Omit<Section, "seats"> & { defaultPrice: number };
 export interface StoredLayout {
+  floor?: Venue["floor"];
   court: Venue["court"];
   bounds: Venue["bounds"];
   sections: LayoutSection[];
@@ -13,6 +14,7 @@ export interface StoredLayout {
 export async function createArenaVenue(db: Db, orgId: string, name: string, options?: ArenaOptions, source = "template") {
   const v = generateArena(name, options);
   const layout: StoredLayout = {
+    floor: v.floor,
     court: v.court,
     bounds: v.bounds,
     sections: v.sections.map(({ seats: _s, price, ...rest }) => ({ ...rest, price, defaultPrice: price })),
@@ -110,6 +112,7 @@ export async function eventBundle(db: Db, orgId: string, eventId: string) {
     venue: {
       id: ev.venue_id,
       name: ev.venue_name,
+      floor: ev.layout.floor ?? "court",
       court: ev.layout.court,
       bounds: ev.layout.bounds,
       sections: ev.layout.sections.map(({ defaultPrice: _d, ...s }) => ({ ...s, price: (prices.get(s.id) ?? 0) / 100, seats: bySection[s.id] ?? [] })),

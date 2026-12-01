@@ -28,7 +28,11 @@ export interface Section {
   seats: Seat[];
 }
 
+export type Floor = "court" | "stage" | "pitch" | "open";
+
 export interface Venue {
+  /** What the view from a seat looks down on. Default "court". */
+  floor?: Floor;
   id: string;
   name: string;
   /** Playing surface rectangle in world units, centred on 0,0. */

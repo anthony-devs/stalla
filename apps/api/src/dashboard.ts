@@ -249,7 +249,7 @@ export function dashboardRouter(db: Db) {
   });
 
   const tier = z.object({ sections: z.number().int(), rows: z.number().int(), minPrice: z.number().min(0).max(100000), maxPrice: z.number().min(0).max(100000) });
-  const arenaOptions = z.object({ courtside: z.object({ price: z.number().min(0).max(100000) }).nullable().optional(), lower: tier.nullable().optional(), upper: tier.nullable().optional() });
+  const arenaOptions = z.object({ floor: z.enum(["court", "stage", "pitch", "open"]).optional(), courtside: z.object({ price: z.number().min(0).max(100000) }).nullable().optional(), lower: tier.nullable().optional(), upper: tier.nullable().optional() });
   const summarize = (name: string, options: ArenaOptions) => {
     const v = generateArena(name, options);
     return { sections: v.sections.length, seats: v.sections.reduce((n, x) => n + x.seats.length, 0) };

@@ -1,5 +1,5 @@
 import { mulberry32 } from "./random";
-import type { Point, Seat, Section, Tier, Venue } from "./types";
+import type { Floor, Point, Seat, Section, Tier, Venue } from "./types";
 
 /**
  * Procedurally builds a basketball arena: a rounded bowl (superellipse) with a
@@ -72,6 +72,8 @@ export interface TierOptions {
 
 /** A venue built from the arena template. Leave a tier out (or null) to drop it. */
 export interface ArenaOptions {
+  /** What is in the middle: basketball court (default), concert stage, football pitch or an open floor. */
+  floor?: Floor;
   courtside?: { price: number } | null;
   lower?: TierOptions | null;
   upper?: TierOptions | null;
@@ -182,6 +184,9 @@ const TIER_LABEL: Record<Tier, string> = {
   upper: "Upper Level",
 };
 
+/** The front ring is "Courtside" for sports, "Front floor" at a concert, "Pitchside" at football. */
+export const frontLabel = (floor: Floor = "court") => (floor === "stage" ? "Front Floor" : floor === "pitch" ? "Pitchside" : floor === "open" ? "Front Rows" : "Courtside");
+
 export function generateArena(name = "Kestrel Arena", options?: ArenaOptions): Venue {
   const sections: Section[] = [];
   if (options && !options.courtside && !options.lower && !options.upper) throw new Error("A venue needs at least one tier");
@@ -198,7 +203,7 @@ export function generateArena(name = "Kestrel Arena", options?: ArenaOptions): V
       const { rows, seats } = buildSeats(id, t0, t1, ring.rIn, ring.rOut);
       sections.push({
         id,
-        label: `${TIER_LABEL[ring.tier]} ${id}`,
+        label: `${ring.tier === "courtside" ? frontLabel(options?.floor) : TIER_LABEL[ring.tier]} ${id}`,
         tier: ring.tier,
         outline,
         center: bowlPoint(mid, (ring.rIn + ring.rOut) / 2),
@@ -213,6 +218,7 @@ export function generateArena(name = "Kestrel Arena", options?: ArenaOptions): V
   return {
     id: "kestrel-arena",
     name,
+    floor: options?.floor ?? "court",
     court: { width: 280, height: 150 },
     sections,
     bounds: {
