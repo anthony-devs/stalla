@@ -2,6 +2,7 @@ import { buildApp } from "./app";
 import { config } from "./config";
 import { migrate } from "./db/migrate";
 import { createPool } from "./db/pool";
+import { purgeDemoAccounts } from "./growth";
 import { sweepExpired } from "./holds";
 import { Realtime } from "./realtime";
 import { deliverWebhooks } from "./webhooks";
@@ -29,7 +30,7 @@ async function main() {
   if (applied.length) console.log(`migrations applied: ${applied.join(", ")}`);
   await realtime.start();
 
-  const timers = [every(config.sweepEveryMs, "sweep", () => sweepExpired(db)), every(config.webhookEveryMs, "webhooks", () => deliverWebhooks(db))];
+  const timers = [every(config.sweepEveryMs, "sweep", () => sweepExpired(db)), every(config.webhookEveryMs, "webhooks", () => deliverWebhooks(db)), every(3_600_000, "demo-purge", () => purgeDemoAccounts(db))];
   const server = buildApp(db, realtime).listen(config.port, () => console.log(`stalla api listening on :${config.port}`));
 
   // Cloud Run sends SIGTERM before stopping a container.

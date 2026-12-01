@@ -47,7 +47,7 @@ export async function verifyPassword(pw: string, stored: string) {
   return expected.length === test.length && timingSafeEqual(expected, test);
 }
 
-const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** Writes an entry to the org's audit trail. Pass the transaction when there is one. */
 export async function audit(
@@ -67,7 +67,7 @@ export async function audit(
 
 export const userActor = (u: SessionUser) => ({ type: "user" as const, id: u.userId, label: u.email });
 
-async function startSession(c: Db | Tx, req: Request, res: Response, userId: string, orgId: string) {
+export async function startSession(c: Db | Tx, req: Request, res: Response, userId: string, orgId: string) {
   const token = randomBytes(32).toString("base64url");
   await c.query(
     "insert into sessions (user_id, org_id, token_hash, expires_at, user_agent, ip) values ($1, $2, $3, now() + make_interval(days => $4), $5, $6)",
@@ -101,17 +101,23 @@ export async function signup(db: Db, req: Request, res: Response, input: { name:
   });
 }
 
-export async function login(db: Db, req: Request, res: Response, email: string, password: string) {
+export async function login(db: Db, req: Request, res: Response, email: string, password: string): Promise<{ twoFactor: true; challenge: string } | { twoFactor: false }> {
   const u = (
-    await db.query<{ id: string; password_hash: string }>("select id, password_hash from users where email = $1", [email.trim().toLowerCase()])
+    await db.query<{ id: string; password_hash: string; totp_enabled: boolean }>("select id, password_hash, totp_enabled from users where email = $1", [email.trim().toLowerCase()])
   ).rows[0];
   // Same error and similar timing whether the email exists or not.
   const ok = u ? await verifyPassword(password, u.password_hash) : await verifyPassword(password, "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAA").then(() => false);
   if (!u || !ok) throw new ApiError(401, "bad_credentials", "Email or password is wrong");
   const m = (await db.query<{ org_id: string }>("select org_id from memberships where user_id = $1 order by created_at limit 1", [u.id])).rows[0];
   if (!m) throw new ApiError(403, "no_org", "This account isn't part of any organisation");
+  if (u.totp_enabled) {
+    const challenge = randomBytes(24).toString("base64url");
+    await db.query("insert into login_challenges (user_id, org_id, token_hash, expires_at) values ($1, $2, $3, now() + interval '5 minutes')", [u.id, m.org_id, sha(challenge)]);
+    return { twoFactor: true, challenge };
+  }
   await startSession(db, req, res, u.id, m.org_id);
   await audit(db, m.org_id, { type: "user", id: u.id, label: email }, "user.login", undefined, {}, req.ip);
+  return { twoFactor: false };
 }
 
 export async function logout(db: Db, req: Request, res: Response) {

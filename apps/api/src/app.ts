@@ -9,6 +9,7 @@ import { ApiError, errorHandler, notFound } from "./errors";
 import { confirmHold, createHold, releaseHold, sweepExpired, takenSeats } from "./holds";
 import type { Realtime } from "./realtime";
 import { audit } from "./accounts";
+import { paystackSignatureOk } from "./growth";
 import { dashboardRouter } from "./dashboard";
 import { idempotent, requestLog } from "./middleware";
 import { createArenaVenue, createEvent, eventBundle } from "./venues";
@@ -51,8 +52,8 @@ export function buildApp(db: Db, realtime?: Realtime) {
   });
   // Dashboard first: it has its own strict, credentialed CORS.
   const dash = dashboardRouter(db);
-  app.use("/api/v1/dash", express.json({ limit: "256kb" }), dash);
-  app.use("/v1/dash", express.json({ limit: "256kb" }), dash);
+  app.use("/api/v1/dash", express.json({ limit: "8mb" }), dash); // 8mb: venue import accepts a seating-chart image
+  app.use("/v1/dash", express.json({ limit: "8mb" }), dash);
   app.use(cors({ origin: config.corsOrigins.includes("*") ? true : config.corsOrigins }));
   app.use(
     compression({
@@ -60,6 +61,18 @@ export function buildApp(db: Db, realtime?: Realtime) {
       filter: (req, res) => !String(res.getHeader("content-type") ?? "").includes("text/event-stream") && compression.filter(req, res),
     }),
   );
+  // Paystack signs the raw body, so this must be read before the JSON parser.
+  app.post(["/v1/billing/paystack", "/api/v1/billing/paystack"], express.text({ type: "*/*", limit: "256kb" }), async (req, res) => {
+    const raw = typeof req.body === "string" ? req.body : "";
+    if (!paystackSignatureOk(raw, req.headers["x-paystack-signature"] as string | undefined)) throw new ApiError(401, "bad_signature", "Bad signature");
+    const evt = JSON.parse(raw) as { event?: string; data?: { metadata?: { orgId?: string; plan?: string } } };
+    const meta = evt.data?.metadata;
+    if (evt.event === "charge.success" && meta?.orgId && meta.plan === "growth") {
+      await db.query("update organizations set plan = 'growth', plan_requested = null where id = $1", [meta.orgId]);
+      await audit(db, meta.orgId, { type: "system", label: "paystack" }, "billing.plan_changed", "growth");
+    }
+    res.json({ ok: true });
+  });
   app.use(express.json({ limit: "256kb" }));
 
   // Firebase Hosting forwards /api/** to this service with the prefix kept.

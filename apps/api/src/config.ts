@@ -18,5 +18,16 @@ export const config = {
   /** Set to ".askpinda.com" in production so the API and dashboard subdomains share the session. */
   cookieDomain: process.env.COOKIE_DOMAIN ?? "",
   cookieSecure: process.env.NODE_ENV === "production",
+  /** Public site and dashboard URLs, used in emails. */
+  dashboardUrl: process.env.DASHBOARD_URL ?? "http://localhost:5174",
+  resendKey: process.env.RESEND_API_KEY ?? "",
+  mailFrom: process.env.MAIL_FROM ?? "Stalla <hello@askpinda.com>",
+  anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
+  aiModel: process.env.AI_MODEL ?? "claude-sonnet-5-5",
+  paystackKey: process.env.PAYSTACK_SECRET_KEY ?? "",
+  /** One-click demo accounts for the website. Disable on a real production tenant if you prefer. */
+  demoAccounts: process.env.DEMO_ACCOUNTS !== "false",
+  /** Dev only: return password-reset links in the response so you can click them without email. */
+  exposeDevLinks: process.env.NODE_ENV !== "production" && process.env.EXPOSE_DEV_LINKS !== "false",
   migrationsDir: process.env.MIGRATIONS_DIR ?? "migrations",
 };

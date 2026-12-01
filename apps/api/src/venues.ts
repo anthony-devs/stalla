@@ -1,4 +1,4 @@
-import { generateArena, type Section, type Venue } from "@stalla/core";
+import { generateArena, type ArenaOptions, type Section, type Venue } from "@stalla/core";
 import { tx, type Db } from "./db/pool";
 import { notFound } from "./errors";
 
@@ -10,8 +10,8 @@ export interface StoredLayout {
 }
 
 /** Creates a venue from the built-in arena template. A map editor will add custom layouts later. */
-export async function createArenaVenue(db: Db, orgId: string, name: string) {
-  const v = generateArena(name);
+export async function createArenaVenue(db: Db, orgId: string, name: string, options?: ArenaOptions, source = "template") {
+  const v = generateArena(name, options);
   const layout: StoredLayout = {
     court: v.court,
     bounds: v.bounds,
@@ -19,7 +19,7 @@ export async function createArenaVenue(db: Db, orgId: string, name: string) {
   };
   const seats = v.sections.flatMap((s) => s.seats);
   return tx(db, async (c) => {
-    const venue = (await c.query<{ id: string }>("insert into venues (org_id, name, layout) values ($1, $2, $3) returning id", [orgId, name, layout])).rows[0]!;
+    const venue = (await c.query<{ id: string }>("insert into venues (org_id, name, layout, source) values ($1, $2, $3, $4) returning id", [orgId, name, layout, source])).rows[0]!;
     // One round trip for thousands of seats.
     await c.query(
       `insert into venue_seats (venue_id, seat_id, ord, section_id, row, number, x, y, angle, depth)

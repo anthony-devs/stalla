@@ -94,6 +94,7 @@ describe("events and stats", () => {
 
 describe("keys, team and audit", () => {
   it("creates and revokes keys", async () => {
+    await db.query("update organizations set plan = 'growth'"); // live keys need a paid plan
     const res = await owner.post("/v1/dash/keys").set(H).send({ kind: "public", mode: "live", label: "Website" }).expect(201);
     expect(res.body.key).toMatch(/^pk_live_/);
     const list = await owner.get("/v1/dash/keys").expect(200);
