@@ -58,6 +58,10 @@ export const styles = /* css */ `
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
 
+.loading { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 14px; color: var(--muted); font-size: 13px; letter-spacing: .02em; }
+.loading span { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--text); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 /* type */
 .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .title { margin: 0; font-size: 26px; line-height: 1.02; font-weight: 800; text-transform: uppercase; letter-spacing: -0.015em; }

@@ -8,6 +8,7 @@ import {
   simulateCrowd,
   type Hold,
   type Seat,
+  type SeatBackend,
   type SeatChange,
   type Section,
   type Tier,
@@ -15,6 +16,7 @@ import {
 } from "@stalla/core";
 import { Camera } from "./camera";
 import { FONT_HREF, styles } from "./styles";
+import { RemoteHoldService, formatEventDate } from "./remote";
 import { renderSeatView, type ViewLayers } from "./view";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -91,7 +93,7 @@ export interface StallaEventInfo {
  */
 export class StallaMap extends HTMLElement {
   venue!: Venue;
-  service!: LocalHoldService;
+  service!: SeatBackend;
   sessionId = `fan_${Math.random().toString(36).slice(2, 8)}`;
   eventInfo: StallaEventInfo = { name: "Kestrel Hawks vs Ashford Owls", date: "Sat 14 Feb · 7:30 PM" };
 
@@ -145,13 +147,47 @@ export class StallaMap extends HTMLElement {
   private viewT: ReturnType<typeof setTimeout> | undefined;
   private ro: ResizeObserver | undefined;
 
-  connectedCallback() {
+  private started = false;
+  private remote: RemoteHoldService | undefined;
+  private busy = false;
+
+  /**
+   * Live mode: <stalla-map api="…" key="pk_…" event="…" checkout="demo|external">.
+   * With none of those it runs the offline demo with a simulated crowd.
+   */
+  async connectedCallback() {
+    if (this.started) return;
+    this.started = true;
+    this.root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+    this.loadFont();
     if (!this.venue) {
-      this.venue = generateArena();
-      this.service = new LocalHoldService(this.venue, { sold: initialSoldSeats(this.venue) });
-      this.stopCrowd = simulateCrowd(this.service, this.venue);
+      const api = this.getAttribute("api");
+      const key = this.getAttribute("key");
+      const eventId = this.getAttribute("event");
+      if (api && key && eventId) {
+        this.root.innerHTML = `<style>${styles}</style><div class="loading"><span></span>Loading seats…</div>`;
+        this.applyMode();
+        try {
+          const checkout = this.getAttribute("checkout") === "demo" ? "demo" : "external";
+          const r = await RemoteHoldService.load({ api, key, eventId, checkout });
+          this.venue = r.venue;
+          this.service = this.remote = r.service;
+          this.eventInfo = { name: r.event.name, date: formatEventDate(r.event.startsAt) };
+        } catch (e) {
+          this.root.innerHTML = `<style>${styles}</style><div class="loading">${esc((e as Error).message)}</div>`;
+          return;
+        }
+      } else {
+        this.venue = generateArena();
+        const local = new LocalHoldService(this.venue, { sold: initialSoldSeats(this.venue) });
+        this.service = local;
+        this.stopCrowd = simulateCrowd(local, this.venue);
+      }
     }
-    this.reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.init();
+  }
+
+  private loadFont() {
     // Fonts can't be declared inside a shadow root, so load Onest once on the page.
     if (!document.querySelector(`link[href="${FONT_HREF}"]`)) {
       const link = document.createElement("link");
@@ -159,6 +195,16 @@ export class StallaMap extends HTMLElement {
       link.href = FONT_HREF;
       document.head.appendChild(link);
     }
+  }
+
+  private applyMode() {
+    const t = this.getAttribute("theme");
+    this.mode = t === "light" || t === "dark" ? t : this.mq.matches ? "light" : "dark";
+    this.dataset.mode = this.mode;
+  }
+
+  private init() {
+    this.reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.index();
     this.build();
     this.applyTheme();
@@ -173,6 +219,8 @@ export class StallaMap extends HTMLElement {
 
   disconnectedCallback() {
     this.stopCrowd?.();
+    this.remote?.close();
+    this.started = false;
     this.unsub?.();
     this.ro?.disconnect();
     clearInterval(this.timerIv);
@@ -184,15 +232,13 @@ export class StallaMap extends HTMLElement {
   }
 
   attributeChangedCallback() {
-    if (this.root) this.applyTheme();
+    if (this.panelBody) this.applyTheme();
   }
 
   /** theme="light" | "dark" | "auto" (default: follow the system). */
   private applyTheme() {
-    const t = this.getAttribute("theme");
-    this.mode = t === "light" || t === "dark" ? t : this.mq.matches ? "light" : "dark";
+    this.applyMode();
     this.pal = PALETTES[this.mode];
-    this.dataset.mode = this.mode;
     const c = this.pal.court;
     this.courtRect.setAttribute("fill", c.fill);
     this.courtRect.setAttribute("stroke", c.stroke);
@@ -228,7 +274,6 @@ export class StallaMap extends HTMLElement {
   }
 
   private build() {
-    this.root = this.attachShadow({ mode: "open" });
     const maxPrice = this.priceRange.max;
     this.root.innerHTML = `
       <style>${styles}</style>
@@ -845,14 +890,14 @@ export class StallaMap extends HTMLElement {
         break;
       }
       case "hold":
-        this.holdSeats();
+        void this.holdSeats();
         break;
       case "release":
-        if (this.hold) this.service.release(this.hold.id);
+        if (this.hold) void this.service.release(this.hold.id);
         this.endHold();
         break;
       case "checkout":
-        this.checkout();
+        void this.checkout();
         break;
       case "done":
         this.doneEl.hidden = true;
@@ -865,8 +910,21 @@ export class StallaMap extends HTMLElement {
 
   // ---------- holds ----------
 
-  private holdSeats() {
-    const res = this.service.hold(this.sessionId, [...this.selected]);
+  private async holdSeats() {
+    if (this.busy) return;
+    this.busy = true;
+    const btn = this.footer.querySelector<HTMLButtonElement>('[data-action="hold"]');
+    if (btn) btn.disabled = true;
+    let res: Awaited<ReturnType<SeatBackend["hold"]>>;
+    try {
+      res = await this.service.hold(this.sessionId, [...this.selected]);
+    } catch {
+      this.toast("Couldn't reach the box office. Try again.");
+      if (btn) btn.disabled = false;
+      return;
+    } finally {
+      this.busy = false;
+    }
     if (!res.ok) {
       if (res.reason === "unavailable") {
         res.seatIds.forEach((id) => this.selected.delete(id));
@@ -913,15 +971,24 @@ export class StallaMap extends HTMLElement {
     this.markDirty();
   }
 
-  private checkout() {
-    if (!this.hold) return;
+  private async checkout() {
+    if (!this.hold || this.busy) return;
     const hold = this.hold;
+    // Real events: the venue's own site takes payment, then confirms the hold server-side.
+    if (this.remote && this.getAttribute("checkout") !== "demo") {
+      this.dispatch("checkout:ready", { holdId: hold.id, seatIds: hold.seatIds, sessionId: this.sessionId });
+      this.toast("Taking you to payment…");
+      return;
+    }
     const seats = hold.seatIds.map((id) => this.seatById.get(id)!);
     // Clear local hold state first so the confirm's own seat updates aren't read as "lost" seats.
     clearInterval(this.timerIv);
     this.hold = undefined;
     this.selected.clear();
-    if (!this.service.confirm(hold.id)) {
+    this.busy = true;
+    const ok = await this.service.confirm(hold.id);
+    this.busy = false;
+    if (!ok) {
       this.endHold();
       this.toast("Your hold expired before checkout");
       return;
