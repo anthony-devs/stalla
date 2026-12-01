@@ -23,6 +23,19 @@ export function bowlPoint(t: number, r: number): Point {
   return { x: A * r * spow(Math.cos(t), 2 / N), y: B * r * spow(Math.sin(t), 2 / N) };
 }
 
+/** Inverse of bowlPoint: which ring radius a world point sits on. */
+export function bowlRadius(x: number, y: number): number {
+  return Math.pow(Math.pow(Math.abs(x) / A, N) + Math.pow(Math.abs(y) / B, N), 1 / N);
+}
+
+/** Height of a seat above the court, so the bowl rises toward the back. */
+export function seatElevation(x: number, y: number): number {
+  const r = bowlRadius(x, y);
+  if (r < 1) return 2.5;
+  if (r < 1.55) return 5 + (r - 1.04) * 62;
+  return 44 + (r - 1.62) * 84;
+}
+
 function arc(t0: number, t1: number, r: number, steps: number): Point[] {
   const pts: Point[] = [];
   for (let i = 0; i <= steps; i++) pts.push(bowlPoint(t0 + ((t1 - t0) * i) / steps, r));
