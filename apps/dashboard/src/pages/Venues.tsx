@@ -22,6 +22,7 @@ interface TierState {
 }
 interface Form {
   name: string;
+  floor: "court" | "stage" | "pitch" | "open";
   courtside: { on: boolean; price: number };
   lower: TierState;
   upper: TierState;
@@ -29,12 +30,14 @@ interface Form {
 
 const DEFAULT: Form = {
   name: "",
+  floor: "court",
   courtside: { on: true, price: 1400 },
   lower: { on: true, sections: 20, rows: 10, minPrice: 185, maxPrice: 420 },
   upper: { on: true, sections: 28, rows: 12, minPrice: 55, maxPrice: 150 },
 };
 
 const toOptions = (f: Form): ArenaOptions => ({
+  floor: f.floor,
   courtside: f.courtside.on ? { price: f.courtside.price } : null,
   lower: f.lower.on ? { sections: f.lower.sections, rows: f.lower.rows, minPrice: f.lower.minPrice, maxPrice: f.lower.maxPrice } : null,
   upper: f.upper.on ? { sections: f.upper.sections, rows: f.upper.rows, minPrice: f.upper.minPrice, maxPrice: f.upper.maxPrice } : null,
@@ -42,6 +45,7 @@ const toOptions = (f: Form): ArenaOptions => ({
 
 const fromOptions = (name: string, o: ArenaOptions): Form => ({
   name,
+  floor: o.floor ?? "court",
   courtside: { on: !!o.courtside, price: o.courtside?.price ?? 1400 },
   lower: { on: !!o.lower, ...(o.lower ?? DEFAULT.lower) },
   upper: { on: !!o.upper, ...(o.upper ?? DEFAULT.upper) },
@@ -162,6 +166,15 @@ function Builder({ onClose, onDone }: { onClose: () => void; onDone: () => void 
             <label htmlFor="vn">Venue name</label>
             <input id="vn" className="input" placeholder="Kestrel Arena" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
+          <div className="field">
+            <label htmlFor="fl">What's in the middle?</label>
+            <select id="fl" className="select" value={form.floor} onChange={(e) => setForm({ ...form, floor: e.target.value as Form["floor"] })}>
+              <option value="court">Basketball or arena sports court</option>
+              <option value="stage">Concert or show stage</option>
+              <option value="pitch">Football pitch</option>
+              <option value="open">Open floor (conference, expo, other)</option>
+            </select>
+          </div>
           <div className="ai-box">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <span className="eyebrow">Set up with AI</span>
@@ -188,7 +201,7 @@ function Builder({ onClose, onDone }: { onClose: () => void; onDone: () => void 
             <div className="tier">
               <label className="check-row">
                 <input type="checkbox" checked={form.courtside.on} onChange={(e) => setForm({ ...form, courtside: { ...form.courtside, on: e.target.checked } })} />
-                <b>Courtside</b> <span className="muted">4 sections</span>
+                <b>{form.floor === "stage" ? "Front floor" : form.floor === "pitch" ? "Pitchside" : form.floor === "open" ? "Front rows" : "Courtside"}</b> <span className="muted">4 sections</span>
                 {form.courtside.on && (
                   <span style={{ marginLeft: "auto" }} className="row">
                     <span className="muted">$</span>
@@ -203,7 +216,7 @@ function Builder({ onClose, onDone }: { onClose: () => void; onDone: () => void 
         </div>
         <div>
           <Preview form={form} />
-          <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>Arena template: up to three tiers around one court. Other shapes are on the roadmap.</p>
+          <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>Works for arenas, stadiums and concert halls with seating all around. Theatres with a fan of rows facing a stage are next.</p>
         </div>
       </div>
       <div className="row" style={{ justifyContent: "flex-end" }}>

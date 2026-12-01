@@ -214,3 +214,22 @@ textarea.input { resize: vertical; font: inherit; }
 .twofa img { border-radius: 14px; background: #fff; padding: 6px; }
 .main { overflow-y: auto; }
 @media (max-width: 900px) { .builder { grid-template-columns: 1fr; } }
+.zone-prices { display: flex; flex-direction: column; }
+.zone-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.zone-row .price-input { width: 120px; height: 42px; font-size: 15px; }
+details.fine summary { cursor: pointer; display: inline-block; }
+
+/* product tour */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour-dim { position: absolute; inset: 0; background: rgba(10,10,14,.6); backdrop-filter: blur(3px); }
+.tour-spot { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(10,10,14,.6), 0 0 0 2px var(--select); transition: all .3s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.tour-pop { position: absolute; width: min(360px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 70px -20px rgba(0,0,0,.55); animation: rise .3s cubic-bezier(.2,.8,.2,1) both; }
+.tour-pop h2 { margin: 0; font-size: 22px; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
+.tour-pop p { margin: 0; color: var(--muted); font-size: 14.5px; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); transition: all .2s; }
+.tour-dots i.done { background: var(--faint); } .tour-dots i.on { background: var(--select); width: 18px; border-radius: 4px; }
+.flow { margin: 4px 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; color: var(--muted); }
+.flow li { counter-increment: s; display: flex; gap: 12px; }
+.flow li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; background: var(--select); color: #17171d; font-weight: 700; font-size: 12px; display: grid; place-items: center; flex: none; }
+.flow b { color: var(--text); }

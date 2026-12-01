@@ -77,13 +77,13 @@ export function EventDetail() {
   if (!data) return <div className="page"><Loading /></div>;
   const { event, sections } = data;
   const total = tiers.reduce((a, [, t]) => ({ seats: a.seats + t.seats, sold: a.sold + t.sold, revenue: a.revenue + t.revenue }), { seats: 0, sold: 0, revenue: 0 });
-  const dirty = Object.keys(edits).length > 0;
+  const dirty = Object.keys(edits).some((k) => !k.startsWith("__"));
   const embed = `<script type="module" src="${SITE}/widget.js"></script>\n\n<stalla-map\n  api="${PUBLIC_API}"\n  key="pk_live_…"\n  event="${event.id}">\n</stalla-map>`;
 
   const save = async () => {
     setSaving(true);
     try {
-      const prices = Object.fromEntries(Object.entries(edits).map(([k, v]) => [k, Math.round(Number(v) * 100)]));
+      const prices = Object.fromEntries(Object.entries(edits).filter(([k]) => !k.startsWith("__")).map(([k, v]) => [k, Math.round(Number(v) * 100)]));
       if (Object.values(prices).some((p) => !Number.isFinite(p) || p < 0)) throw new Error("Prices must be numbers of 0 or more");
       await api(`/events/${id}/prices`, { method: "PATCH", body: { prices } });
       setEdits({});
@@ -133,49 +133,94 @@ export function EventDetail() {
         </div>
       </div>
 
-      <div className="card scroll-x">
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
-          <h3 style={{ margin: 0 }}>Section prices</h3>
+      <div className="card">
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+          <h3 style={{ margin: 0 }}>Ticket prices</h3>
           {can(me, "admin") && (
             <button className="btn solid sm" disabled={!dirty || saving} onClick={save}>
-              {saving ? "Saving…" : dirty ? `Save ${Object.keys(edits).length} change${Object.keys(edits).length === 1 ? "" : "s"}` : "No changes"}
+              {saving ? "Saving…" : dirty ? "Save prices" : "No changes"}
             </button>
           )}
         </div>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Section</th>
-              <th className="hide-sm">Zone</th>
-              <th>Sold</th>
-              <th className="r">Price (USD)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sections.map((s) => (
-              <tr key={s.section_id}>
-                <td style={{ fontWeight: 600 }}>{s.section_id}</td>
-                <td className="hide-sm muted">{tierOf(s.section_id)}</td>
-                <td className="mono">
-                  {num(s.sold)}/{num(s.seats)}
-                </td>
-                <td className="r">
-                  {can(me, "admin") ? (
+        <p className="muted" style={{ margin: "0 0 14px", fontSize: 13.5 }}>
+          Set one price for a whole zone. Better seats usually cost more, so most people only change the zone prices.
+        </p>
+        <div className="zone-prices">
+          {tiers.map(([name]) => {
+            const secs = sections.filter((x) => tierOf(x.section_id) === name);
+            const val = (x: (typeof secs)[number]) => edits[x.section_id] ?? (x.price_cents / 100).toString();
+            const all = new Set(secs.map(val));
+            const lo = Math.min(...secs.map((x) => Number(val(x))));
+            const hi = Math.max(...secs.map((x) => Number(val(x))));
+            return (
+              <div className="zone-row" key={name}>
+                <div>
+                  <b>{name}</b>
+                  <div className="muted" style={{ fontSize: 12.5 }}>
+                    {secs.length} sections · {all.size === 1 ? "one price" : `$${lo} to $${hi}, varies by section`}
+                  </div>
+                </div>
+                {can(me, "admin") ? (
+                  <label className="row" style={{ gap: 8 }}>
+                    <span className="muted">$</span>
                     <input
                       className="input price-input mono"
                       inputMode="decimal"
-                      aria-label={`Price for section ${s.section_id}`}
-                      value={edits[s.section_id] ?? (s.price_cents / 100).toString()}
-                      onChange={(e) => setEdits({ ...edits, [s.section_id]: e.target.value })}
+                      aria-label={`Price for all ${name} seats`}
+                      placeholder="varies"
+                      value={all.size === 1 ? [...all][0] : (edits["__" + name] ?? "")}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setEdits((cur) => ({ ...cur, ...Object.fromEntries(secs.map((x) => [x.section_id, v])), ["__" + name]: v }));
+                      }}
                     />
-                  ) : (
-                    money(s.price_cents)
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  </label>
+                ) : (
+                  <b>{all.size === 1 ? money(Number([...all][0]) * 100) : `${money(lo * 100)} to ${money(hi * 100)}`}</b>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <details className="fine" style={{ marginTop: 18 }}>
+          <summary className="link">Fine-tune individual sections</summary>
+          <div className="scroll-x" style={{ marginTop: 12 }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Section</th>
+                  <th className="hide-sm">Zone</th>
+                  <th>Sold</th>
+                  <th className="r">Price (USD)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sections.map((s) => (
+                  <tr key={s.section_id}>
+                    <td style={{ fontWeight: 600 }}>{s.section_id}</td>
+                    <td className="hide-sm muted">{tierOf(s.section_id)}</td>
+                    <td className="mono">
+                      {num(s.sold)}/{num(s.seats)}
+                    </td>
+                    <td className="r">
+                      {can(me, "admin") ? (
+                        <input
+                          className="input price-input mono"
+                          inputMode="decimal"
+                          aria-label={`Price for section ${s.section_id}`}
+                          value={edits[s.section_id] ?? (s.price_cents / 100).toString()}
+                          onChange={(e) => setEdits({ ...edits, [s.section_id]: e.target.value })}
+                        />
+                      ) : (
+                        money(s.price_cents)
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       <div className="card">
