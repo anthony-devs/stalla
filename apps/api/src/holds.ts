@@ -215,6 +215,9 @@ const bookingOut = (b: { id: string; hold_id: string; event_id: string; seat_ids
 
 /** Release every expired hold. Safe to run from several instances at once. */
 export async function sweepExpired(db: Db): Promise<number> {
+  // Housekeeping: idempotency records only need to live a day, sessions until they expire.
+  await db.query("delete from idempotency_keys where created_at < now() - interval '24 hours'");
+  await db.query("delete from sessions where expires_at < now()");
   return tx(db, async (c) => {
     const { rows } = await c.query<{ hold: Parameters<typeof holdOut>[0]; org_id: string; freed: string[] | null }>(
       `with expired as (
