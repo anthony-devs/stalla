@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Stalla · Pick your seat. See your view.</title>
+    <meta name="description" content="Embeddable seat map with a view from every seat. Fast on any device. By AskPinda." />
+    <meta name="theme-color" content="#070912" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff7a45'/><path d='M8 20c4-8 12-8 16 0' stroke='%23070912' stroke-width='3' fill='none' stroke-linecap='round'/></svg>" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #04050a; color: #eef1ff; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      body { display: flex; flex-direction: column; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+      .brand span { color: #8a92b2; font-weight: 500; font-size: 13px; }
+      .logo { width: 28px; height: 28px; border-radius: 8px; background: #ff7a45; display: grid; place-items: center; }
+      header a { color: #8a92b2; text-decoration: none; font-size: 13px; }
+      header a:hover { color: #fff; }
+      main { flex: 1; min-height: 0; padding: 0 16px 16px; display: flex; }
+      stalla-map { flex: 1; height: auto; min-height: 0; }
+      @media (max-width: 760px) { header { padding: 10px 14px; } main { padding: 0; } stalla-map { border-radius: 0; } .brand span { display: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <div class="logo"><svg width="16" height="16" viewBox="0 0 32 32"><path d="M6 21c5-10 15-10 20 0" stroke="#070912" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
+        Stalla <span>Pick your seat. See your view.</span>
+      </div>
+      <a href="https://github.com/anthony-devs/stalla" target="_blank" rel="noopener">GitHub ↗</a>
+    </header>
+    <main><stalla-map></stalla-map></main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
