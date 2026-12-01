@@ -20,6 +20,7 @@ jobs:
       - run: pnpm --filter @stalla/core test
       - run: pnpm --filter @stalla/widget typecheck
       - run: pnpm --filter @stalla/demo build
+      - run: pnpm --filter @stalla/dashboard build
 
   api:
     runs-on: ubuntu-latest

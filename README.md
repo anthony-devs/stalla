@@ -6,7 +6,7 @@ Stalla is an embeddable seat map for event ticketing. Fans pick seats on a fast 
 
 A product by [AskPinda](https://askpinda.com) · `stalla.askpinda.com` (coming soon)
 
-> 🚧 **Status:** Phase 2: live backend (Node, Express, Postgres) working. Deploy next.
+> **Status:** live API, business dashboard (teams, roles, audit log, keys, webhooks) and widget working. Deploy next.
 
 ## Why
 
@@ -29,8 +29,9 @@ packages/
   core/     venue model, seat holds, seating logic (framework-free TypeScript)
   widget/   <stalla-map> web component (SVG + Canvas), offline or live mode
 apps/
-  api/      REST API: Node, Express 5, Postgres
-  demo/     demo site
+  api/        REST API: Node, Express 5, Postgres
+  dashboard/  business dashboard: React + Vite
+  demo/       demo site
 ```
 
 ## How seat holds work

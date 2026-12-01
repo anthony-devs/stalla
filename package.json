@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@stalla/demo",
     "dev:api": "pnpm --filter @stalla/api dev",
+    "dev:dashboard": "pnpm --filter @stalla/dashboard dev",
     "db:up": "docker compose up -d",
     "seed": "pnpm --filter @stalla/api seed",
     "build": "turbo run build",

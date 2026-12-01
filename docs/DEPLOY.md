@@ -36,7 +36,7 @@ gcloud run deploy stalla-api \
   --region REGION --allow-unauthenticated \
   --add-cloudsql-instances PROJECT_ID:REGION:stalla-db \
   --set-secrets DATABASE_URL=stalla-database-url:latest \
-  --set-env-vars CORS_ORIGINS=https://stalla.askpinda.com,DEMO_CHECKOUT=true \
+  --set-env-vars CORS_ORIGINS=https://stalla.askpinda.com,DASHBOARD_ORIGINS=https://dashboard.stalla.askpinda.com,COOKIE_DOMAIN=.askpinda.com,NODE_ENV=production,DEMO_CHECKOUT=true \
   --timeout 3600 --min-instances 1 --concurrency 500
 ```
 
@@ -71,3 +71,14 @@ firebase deploy --only hosting
 ```
 
 Then in the Firebase console → Hosting → `stalla-askpinda` → **Add custom domain** → `stalla.askpinda.com`, and add the DNS records it shows you.
+
+## 4. Dashboard (Firebase Hosting, second site)
+
+```bash
+firebase hosting:sites:create stalla-dashboard
+echo "VITE_API_URL=https://api.stalla.askpinda.com" > apps/dashboard/.env.production.local
+pnpm --filter @stalla/dashboard build
+firebase deploy --only hosting:stalla-dashboard
+```
+
+Map `dashboard.stalla.askpinda.com` to it in the Firebase console, and map `api.stalla.askpinda.com` to the Cloud Run service (Cloud Run → Manage custom domains). Both being under `askpinda.com` is what lets the login cookie work across them.
