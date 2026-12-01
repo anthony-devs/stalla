@@ -1,8 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { config } from "../config";
-import { createPool, type Db } from "./pool";
+import type { Db } from "./pool";
 
 /** Applies every .sql file in migrations/ once, in name order, each in its own transaction. */
 export async function migrate(db: Db, dir = config.migrationsDir): Promise<string[]> {
@@ -35,11 +34,4 @@ export async function migrate(db: Db, dir = config.migrationsDir): Promise<strin
     await c.query("select pg_advisory_unlock(727001)").catch(() => {});
     c.release();
   }
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const db = createPool();
-  migrate(db)
-    .then((a) => console.log(a.length ? `Applied: ${a.join(", ")}` : "Database is up to date"))
-    .finally(() => db.end());
 }

@@ -28,7 +28,7 @@ Seeded ${venue.seats} seats in ${venue.sections} sections.
 
 For the demo app, put these in apps/demo/.env.local:
 
-  VITE_STALLA_API=http://localhost:8080
+  VITE_STALLA_API=/api
   VITE_STALLA_KEY=${pk}
   VITE_STALLA_EVENT=${ev.id}
 `);
