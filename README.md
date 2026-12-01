@@ -81,6 +81,8 @@ pnpm install
 pnpm dev        # API :8080, website :5173, dashboard :5174, all at once
 ```
 
+If a port is busy (an old `pnpm dev` still running), the command now stops with an error instead of moving to another port. Close the old terminals, or run `pkill -f vite`, then try again.
+
 Then open:
 
 - **http://localhost:5173**: the website (landing, live demo, docs, pricing)
