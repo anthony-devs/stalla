@@ -1,0 +1,136 @@
+import { StrictMode, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { api } from "./api";
+import { Audit } from "./pages/Audit";
+import { AcceptInvite, Login, Signup } from "./pages/Auth";
+import { Bookings } from "./pages/Bookings";
+import { Developers } from "./pages/Developers";
+import { EventDetail } from "./pages/EventDetail";
+import { Events } from "./pages/Events";
+import { Overview } from "./pages/Overview";
+import { Team } from "./pages/Team";
+import { MeCtx, can, useMe, type Me } from "./session";
+import "./styles.css";
+import { Icon, ToastProvider } from "./ui";
+
+function useTheme() {
+  const mq = matchMedia("(prefers-color-scheme: light)");
+  const [picked, setPicked] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("stalla-theme");
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    const apply = () => (document.documentElement.dataset.theme = picked ?? (mq.matches ? "light" : "dark"));
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [picked]);
+  return () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    try {
+      localStorage.setItem("stalla-theme", next);
+    } catch {
+      /* storage blocked */
+    }
+    setPicked(next);
+  };
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const { me } = useMe();
+  const nav = useNavigate();
+  const toggle = useTheme();
+  const links = [
+    { to: "/", label: "Overview", icon: Icon.home, end: true },
+    { to: "/events", label: "Events", icon: Icon.events },
+    { to: "/bookings", label: "Bookings", icon: Icon.tickets },
+    ...(can(me, "developer") ? [{ to: "/developers", label: "Developers", icon: Icon.code }] : []),
+    { to: "/team", label: "Team", icon: Icon.team },
+    ...(can(me, "admin") ? [{ to: "/audit", label: "Audit log", icon: Icon.log }] : []),
+  ];
+  return (
+    <div className="shell">
+      <aside className="side">
+        <div className="brand">
+          <span className="logo">
+            <Icon.logo />
+          </span>
+          STALLA
+        </div>
+        <div className="org">
+          <b>{me?.org.name}</b>
+          <span>
+            {me?.user.name} · {me?.user.role}
+          </span>
+        </div>
+        <nav className="nav">
+          {links.map((l) => (
+            <NavLink key={l.to} to={l.to} end={l.end}>
+              <l.icon />
+              {l.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="side-foot nav">
+          <a href="#" onClick={(e) => (e.preventDefault(), toggle())}>
+            <Icon.sun /> Theme
+          </a>
+          <a
+            href="#"
+            onClick={async (e) => {
+              e.preventDefault();
+              await api("/auth/logout", { method: "POST" }).catch(() => {});
+              nav("/login");
+              location.reload();
+            }}
+          >
+            <Icon.out /> Sign out
+          </a>
+        </div>
+      </aside>
+      <main className="main">{children}</main>
+    </div>
+  );
+}
+
+function App() {
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  useTheme();
+  const refresh = async () => setMe(await api<Me>("/me").catch(() => null));
+  useEffect(() => {
+    void refresh();
+  }, []);
+  if (me === undefined) return null;
+  const authed = (el: React.ReactNode) => (me ? <Shell>{el}</Shell> : <Navigate to="/login" replace />);
+  return (
+    <MeCtx.Provider value={{ me, refresh }}>
+      <Routes>
+        <Route path="/login" element={me ? <Navigate to="/" replace /> : <Login />} />
+        <Route path="/signup" element={me ? <Navigate to="/" replace /> : <Signup />} />
+        <Route path="/invite/:token" element={<AcceptInvite />} />
+        <Route path="/" element={authed(<Overview />)} />
+        <Route path="/events" element={authed(<Events />)} />
+        <Route path="/events/:id" element={authed(<EventDetail />)} />
+        <Route path="/bookings" element={authed(<Bookings />)} />
+        <Route path="/developers" element={authed(<Developers />)} />
+        <Route path="/team" element={authed(<Team />)} />
+        <Route path="/audit" element={authed(<Audit />)} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </MeCtx.Provider>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </BrowserRouter>
+  </StrictMode>,
+);
