@@ -61,37 +61,75 @@ function evenSpans(count: number, offset: number): [number, number][] {
 
 const round5 = (v: number) => Math.round(v / 5) * 5;
 
-const RINGS: RingSpec[] = [
-  {
-    tier: "courtside",
-    rIn: 0.84,
-    rOut: 0.97,
-    spans: [
-      [deg(242), deg(270)],
-      [deg(270), deg(298)],
-      [deg(62), deg(90)],
-      [deg(90), deg(118)],
-    ],
-    ids: ["CS1", "CS2", "CS3", "CS4"],
-    price: () => 1400,
-  },
-  {
-    tier: "lower",
-    rIn: 1.04,
-    rOut: 1.5,
-    spans: evenSpans(20, deg(-99)),
-    ids: Array.from({ length: 20 }, (_, i) => String(101 + i)),
-    price: (s) => round5(185 + 235 * s),
-  },
-  {
-    tier: "upper",
-    rIn: 1.62,
-    rOut: 2.16,
-    spans: evenSpans(28, deg(-96.4)),
-    ids: Array.from({ length: 28 }, (_, i) => String(201 + i)),
-    price: (s) => round5(55 + 95 * s),
-  },
-];
+export interface TierOptions {
+  /** How many sections the ring is cut into. */
+  sections: number;
+  /** Rows deep. More rows pushes the ring's outer edge back. */
+  rows: number;
+  minPrice: number;
+  maxPrice: number;
+}
+
+/** A venue built from the arena template. Leave a tier out (or null) to drop it. */
+export interface ArenaOptions {
+  courtside?: { price: number } | null;
+  lower?: TierOptions | null;
+  upper?: TierOptions | null;
+}
+
+export const ARENA_LIMITS = {
+  lower: { sections: [8, 32], rows: [3, 12] },
+  upper: { sections: [8, 40], rows: [3, 14] },
+} as const;
+
+const clampInt = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, Math.round(v)));
+// Row depth plus a hair, so floor((rOut - rIn) / ROW_STEP) never loses a row to float error.
+const outerFor = (rIn: number, rows: number) => rIn + (rows + 0.01) * ROW_STEP;
+
+function ringsFor(o: ArenaOptions | undefined): RingSpec[] {
+  const rings: RingSpec[] = [];
+  const courtside = o ? o.courtside : { price: 1400 };
+  if (courtside) {
+    rings.push({
+      tier: "courtside",
+      rIn: 0.84,
+      rOut: 0.97,
+      spans: [
+        [deg(242), deg(270)],
+        [deg(270), deg(298)],
+        [deg(62), deg(90)],
+        [deg(90), deg(118)],
+      ],
+      ids: ["CS1", "CS2", "CS3", "CS4"],
+      price: () => courtside.price,
+    });
+  }
+  const lower = o ? o.lower : ({ sections: 20, rows: 0, minPrice: 185, maxPrice: 420 } as TierOptions);
+  if (lower) {
+    const n = clampInt(lower.sections, ARENA_LIMITS.lower.sections);
+    rings.push({
+      tier: "lower",
+      rIn: 1.04,
+      rOut: o ? outerFor(1.04, clampInt(lower.rows, ARENA_LIMITS.lower.rows)) : 1.5,
+      spans: evenSpans(n, deg(-90) - Math.PI / n),
+      ids: Array.from({ length: n }, (_, i) => String(101 + i)),
+      price: (s) => round5(lower.minPrice + (lower.maxPrice - lower.minPrice) * s),
+    });
+  }
+  const upper = o ? o.upper : ({ sections: 28, rows: 0, minPrice: 55, maxPrice: 150 } as TierOptions);
+  if (upper) {
+    const n = clampInt(upper.sections, ARENA_LIMITS.upper.sections);
+    rings.push({
+      tier: "upper",
+      rIn: 1.62,
+      rOut: o ? outerFor(1.62, clampInt(upper.rows, ARENA_LIMITS.upper.rows)) : 2.16,
+      spans: evenSpans(n, deg(-90) - Math.PI / n),
+      ids: Array.from({ length: n }, (_, i) => String(201 + i)),
+      price: (s) => round5(upper.minPrice + (upper.maxPrice - upper.minPrice) * s),
+    });
+  }
+  return rings;
+}
 
 const ROW_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -144,9 +182,10 @@ const TIER_LABEL: Record<Tier, string> = {
   upper: "Upper Level",
 };
 
-export function generateArena(name = "Kestrel Arena"): Venue {
+export function generateArena(name = "Kestrel Arena", options?: ArenaOptions): Venue {
   const sections: Section[] = [];
-  for (const ring of RINGS) {
+  if (options && !options.courtside && !options.lower && !options.upper) throw new Error("A venue needs at least one tier");
+  for (const ring of ringsFor(options)) {
     ring.spans.forEach(([s0, s1], i) => {
       const t0 = s0 + SECTION_GAP;
       const t1 = s1 - SECTION_GAP;

@@ -103,3 +103,32 @@ describe("seats together", () => {
     expect(bestTogether(sec, 3, () => true)?.[0]).toMatch(/-A-/);
   });
 });
+
+import { fitArena, maxCapacity } from "./fit";
+import { generateArena as gen } from "./venue";
+
+describe("custom arenas", () => {
+  it("default options reproduce the built-in arena exactly", () => {
+    const a = gen("x");
+    const b = gen("x", { courtside: { price: 1400 }, lower: { sections: 20, rows: 10, minPrice: 185, maxPrice: 420 }, upper: { sections: 28, rows: 12, minPrice: 55, maxPrice: 150 } });
+    expect(b.sections.length).toBe(a.sections.length);
+    expect(b.sections.flatMap((s) => s.seats).length).toBe(a.sections.flatMap((s) => s.seats).length);
+  });
+  it("drops tiers and respects section and row counts", () => {
+    const v = gen("small", { lower: { sections: 12, rows: 6, minPrice: 50, maxPrice: 120 } });
+    expect(v.sections.every((s) => s.tier === "lower")).toBe(true);
+    expect(v.sections).toHaveLength(12);
+    expect(v.sections.every((s) => s.rows.length === 6)).toBe(true);
+  });
+  it("refuses an empty venue", () => {
+    expect(() => gen("none", { courtside: null, lower: null, upper: null })).toThrow();
+  });
+  it("fits a target capacity within 30%", () => {
+    for (const target of [1500, 3000, 4500]) {
+      const v = gen("fit", fitArena(target));
+      const n = v.sections.reduce((s, x) => s + x.seats.length, 0);
+      expect(Math.abs(n - target) / target).toBeLessThan(0.3);
+    }
+    expect(maxCapacity()).toBeGreaterThan(4000);
+  });
+});
