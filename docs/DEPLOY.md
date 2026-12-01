@@ -60,13 +60,13 @@ npm i -g firebase-tools && firebase login
 # set your project id in .firebaserc, then create the site once:
 firebase hosting:sites:create stalla-askpinda
 
-cat > apps/demo/.env.production.local <<EOF
+cat > apps/web/.env.production.local <<EOF
 VITE_STALLA_API=https://YOUR-CLOUD-RUN-URL
 VITE_STALLA_KEY=pk_test_...
 VITE_STALLA_EVENT=...
 EOF
 
-pnpm --filter @stalla/demo build
+pnpm --filter @stalla/web build
 firebase deploy --only hosting
 ```
 
@@ -82,3 +82,16 @@ firebase deploy --only hosting:stalla-dashboard
 ```
 
 Map `dashboard.stalla.askpinda.com` to it in the Firebase console, and map `api.stalla.askpinda.com` to the Cloud Run service (Cloud Run → Manage custom domains). Both being under `askpinda.com` is what lets the login cookie work across them.
+
+
+## 6. Optional services (set as Cloud Run env vars or secrets)
+
+| Variable | What it turns on |
+| --- | --- |
+| `DASHBOARD_URL` | Used in password-reset emails, e.g. `https://dashboard.stalla.askpinda.com` |
+| `RESEND_API_KEY`, `MAIL_FROM` | Real email for password resets. Without it the link is only logged. |
+| `ANTHROPIC_API_KEY`, `AI_MODEL` | AI venue setup from a description or seating-chart image. Without it, a seat-count estimate is used. |
+| `PAYSTACK_SECRET_KEY`, `PAYSTACK_CURRENCY` | Card checkout for the Growth plan. Point Paystack's webhook at `https://api.stalla.askpinda.com/v1/billing/paystack`. Without it, plan changes become requests that email `SALES_EMAIL`. |
+| `DEMO_ACCOUNTS` | `false` switches off the one-click demo account. Demo orgs are deleted after a day. |
+
+In production, `EXPOSE_DEV_LINKS` is ignored: reset links are only ever emailed.

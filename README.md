@@ -82,7 +82,7 @@ With the live backend (needs Docker for Postgres):
 ```bash
 pnpm db:up               # Postgres on :5432
 pnpm seed                # prints a public key and event id
-cp apps/demo/.env.example apps/demo/.env.local   # paste them in
+cp apps/web/.env.example apps/web/.env.local   # paste them in
 pnpm dev:api             # API on :8080
 pnpm dev                 # demo now uses the API
 ```

@@ -26,7 +26,7 @@ Seeded ${venue.seats} seats in ${venue.sections} sections.
   STALLA_SECRET_KEY=${sk}
   STALLA_EVENT_ID=${ev.id}
 
-For the demo app, put these in apps/demo/.env.local:
+For the demo app, put these in apps/web/.env.local:
 
   VITE_STALLA_API=/api
   VITE_STALLA_KEY=${pk}

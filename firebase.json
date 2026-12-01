@@ -2,7 +2,7 @@
   "hosting": [
     {
       "site": "stalla-askpinda",
-      "public": "apps/demo/dist",
+      "public": "apps/web/dist",
       "ignore": [
         "firebase.json",
         "**/.*"
@@ -15,6 +15,19 @@
         }
       ],
       "headers": [
+        {
+          "source": "/widget.js",
+          "headers": [
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=300"
+            }
+          ]
+        },
         {
           "source": "/assets/**",
           "headers": [

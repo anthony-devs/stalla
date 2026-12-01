@@ -6,7 +6,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/core/package.json packages/core/
 COPY packages/widget/package.json packages/widget/
 COPY apps/api/package.json apps/api/
-COPY apps/demo/package.json apps/demo/
+COPY packages/node/package.json packages/node/
+COPY packages/react/package.json packages/react/
+COPY apps/web/package.json apps/web/
+COPY apps/dashboard/package.json apps/dashboard/
 RUN pnpm install --frozen-lockfile --filter "@stalla/api..."
 COPY tsconfig.base.json ./
 COPY packages/core packages/core

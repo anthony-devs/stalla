@@ -105,17 +105,74 @@ importers:
         specifier: ^6.0.5
         version: 6.4.6(@types/node@22.20.7)(tsx@4.23.15)
 
+  apps/web:
+    dependencies:
+      '@stalla/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@stalla/widget':
+        specifier: workspace:*
+        version: link:../../packages/widget
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
+      react-router-dom:
+        specifier: ^6.28.0
+        version: 6.30.6(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.32
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.32)
+      '@vitejs/plugin-react':
+        specifier: ^4.3.4
+        version: 4.7.0(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15))
+      vite:
+        specifier: ^6.0.5
+        version: 6.4.6(@types/node@22.20.7)(tsx@4.23.15)
+
   packages/core:
     devDependencies:
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.7)
 
+  packages/node:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.20.7
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.7)
+
+  packages/react:
+    dependencies:
+      '@stalla/widget':
+        specifier: workspace:*
+        version: link:../widget
+    devDependencies:
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.32
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+
   packages/widget:
     dependencies:
       '@stalla/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      vite:
+        specifier: ^6.0.5
+        version: 6.4.6(@types/node@22.20.7)(tsx@4.23.15)
 
 packages:
 
