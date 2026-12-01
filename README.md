@@ -19,6 +19,7 @@ Most seat maps are either flat and confusing, or 3D showpieces that melt low-end
 - **View from your seat**: a 2.5D preview from every seat, with parallax
 - **Safe holds**: all-or-nothing seat holds with a timer, so two buyers can never get the same seat
 - **Embed anywhere**: one web component (`<stalla-map>`), REST API and webhooks
+- **Light and dark**: follows the system, or set `theme="light" | "dark"`
 - **AI venue setup**: upload a floor plan, get a draft seat map
 
 ## Monorepo
