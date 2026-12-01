@@ -8,6 +8,7 @@ import { BillingPage } from "./pages/Billing";
 import { Settings } from "./pages/Settings";
 import { Venues } from "./pages/Venues";
 import { SITE } from "./config";
+import { Tour, tourSeen } from "./Tour";
 import { Bookings } from "./pages/Bookings";
 import { Developers } from "./pages/Developers";
 import { EventDetail } from "./pages/EventDetail";
@@ -48,6 +49,13 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { me } = useMe();
   const nav = useNavigate();
   const toggle = useTheme();
+  const [tour, setTour] = useState(false);
+  useEffect(() => {
+    if (!tourSeen()) {
+      const t = setTimeout(() => setTour(true), 700);
+      return () => clearTimeout(t);
+    }
+  }, []);
   const links = [
     { to: "/", label: "Overview", icon: Icon.home, end: true },
     { to: "/events", label: "Events", icon: Icon.events },
@@ -75,16 +83,19 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="nav">
           {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end}>
+            <NavLink key={l.to} to={l.to} end={l.end} data-tour={l.to}>
               <l.icon />
               {l.label}
             </NavLink>
           ))}
         </nav>
         <div className="side-foot nav">
-          <NavLink to="/settings">
+          <NavLink to="/settings" data-tour="/settings">
             <Icon.cog /> Settings
           </NavLink>
+          <a href="#" onClick={(e) => (e.preventDefault(), setTour(true))}>
+            <Icon.play /> Take the tour
+          </a>
           <a href={`${SITE}/docs`} target="_blank" rel="noopener">
             <Icon.book /> Docs
           </a>
@@ -104,6 +115,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </a>
         </div>
       </aside>
+      <Tour open={tour} onClose={() => setTour(false)} />
       <main className="main">
         {me?.org.demo && (
           <div className="demo-banner">

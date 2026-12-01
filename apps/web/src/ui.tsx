@@ -234,6 +234,7 @@ export function Footer() {
         </div>
         <div>
           <h4>Developers</h4>
+          <Link to="/docs/tutorial">Tutorial</Link>
           <Link to="/docs">Documentation</Link>
           <Link to="/docs/api">API reference</Link>
           <a href="/openapi.json">OpenAPI spec</a>

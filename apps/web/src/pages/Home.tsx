@@ -29,8 +29,8 @@ function Hero() {
           </p>
           <div className="hero-cta">
             <Cta href={`${DASH}/try`}>Try the dashboard</Cta>
-            <Link to="/docs" className="link">
-              Read the docs
+            <Link to="/docs/tutorial" className="link">
+              Follow the tutorial
             </Link>
           </div>
           <span className="hero-note">No signup needed to look around. The demo account is filled with sample events and bookings.</span>
@@ -360,7 +360,8 @@ const FAQ = [
   ["Do I have to use Stalla for payments?", "No. Stalla only handles seats: showing the map, holding seats and confirming bookings. Your own checkout takes payment, then your server confirms the hold with one API call."],
   ["Why 2D instead of a 3D venue?", "Full 3D looks great in a demo and falls over on a mid-range phone. The map and the view from the seat are drawn in 2D with layered depth, so they stay smooth on the devices most buyers actually use."],
   ["What happens when two people want the same seat?", "Only one gets it. Holds lock all the seats in a request together inside the database, in a fixed order, so the loser is told straight away and picks again. We test this with hundreds of simultaneous buyers."],
-  ["Can I use my own venue layout?", "You can build an arena from our template, set the sections, rows and prices, or describe it (or upload the seating chart) and let the AI set it up. Fully custom shapes like theatres are on the roadmap."],
+  ["What kinds of venues does it work for?", "Arenas, stadiums and concert halls, where seating wraps around a middle area. You choose what's in the middle (a court, a concert stage, a football pitch or an open floor) and the view from every seat matches. Theatres with a fan of rows facing a stage are not supported yet."],
+  ["Can I use my own venue layout?", "You set the number of sections and rows for each tier and the prices, or describe the venue (or upload the seating chart) and let the AI set it up. Free-form shapes are on the roadmap."],
   ["Where does my data live?", "On Google Cloud, in your own tenant's rows in a managed Postgres database. We don't store card data, because payment stays with your provider. See the security page for the full picture."],
   ["How much does it cost?", "Start free in the sandbox with test keys. Growth is $199 a month with 20,000 seats included. Enterprise is custom. Details are on the pricing page."],
 ];

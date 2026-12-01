@@ -64,6 +64,102 @@ await stalla.holds.confirm(holdId, { externalRef: order.id });`}
     ),
   },
   {
+    slug: "tutorial",
+    group: "Start",
+    title: "Tutorial: your first sale",
+    blurb: "Build a working ticket page in about 15 minutes, with a seat map, holds and a confirmed booking.",
+    body: () => (
+      <>
+        <Note title="What you'll have at the end:">a web page with a live seat map, a tiny server that confirms bookings, and a booking showing up in your dashboard. You need Node 20 and a text editor.</Note>
+        <H2>Step 1 · Open the dashboard</H2>
+        <P>
+          Fastest: <a className="l" href={`${DASH}/try`}>open the demo dashboard</a>. It has sample data, and the tour will walk you around. To use your own keys, <a className="l" href={`${DASH}/signup`}>create a free account</a> instead. Keep the keys it shows you (you'll need the secret key later).
+        </P>
+        <H2>Step 2 · Create a venue</H2>
+        <P>Open Venues, then New venue. Type something like <C>A 3,000 seat concert hall, tickets from $30 to $120</C> and press Set it up, or upload a picture of your seating chart. Check the preview, choose what's in the middle (court, concert stage, football pitch or open floor), and create it.</P>
+        <Note>Venues work for arenas, stadiums and concert halls with seating around a middle area. Theatres with a fan of rows facing a stage aren't supported yet.</Note>
+        <H2>Step 3 · Create an event and set prices</H2>
+        <P>Open Events, then New event. Pick your venue and a date. On the event page, set one price for each zone. Press Load the live seat map to see exactly what your buyers will see. Copy the event id from the address bar.</P>
+        <H2>Step 4 · Put the seat map on a page</H2>
+        <P>Make a file called <C>index.html</C>. Use a public key from the Developers page (the one starting <C>pk_test_</C>). If you only have the demo dashboard, create a key there with New key, then choose Public and Test.</P>
+        <Code
+          label="index.html"
+          code={`<!doctype html>
+<meta charset="utf-8" />
+<title>My first ticket page</title>
+<body style="margin:0;font-family:system-ui">
+  <stalla-map
+    api="${API_URL}"
+    key="pk_test_PASTE_YOURS"
+    event="PASTE_EVENT_ID"
+    checkout="external"
+    style="height:100vh"
+  ></stalla-map>
+
+  <script type="module" src="${SITE}/widget.js"></script>
+  <script type="module">
+    const map = document.querySelector("stalla-map");
+    map.addEventListener("checkout:ready", async (e) => {
+      // In a real shop you'd take payment here first.
+      const res = await fetch("http://localhost:4000/confirm", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ holdId: e.detail.holdId }),
+      });
+      const out = await res.json();
+      alert(res.ok ? "Booked! Reference " + out.id : out.error);
+    });
+  </script>
+</body>`}
+        />
+        <P>Open it in your browser. Pick a section, choose seats, and press the hold button. The seats are now yours for 10 minutes.</P>
+        <H2>Step 5 · Confirm the booking from a server</H2>
+        <P>Browsers must never see your secret key, so the confirm step runs on a server. Make a folder, run <C>npm init -y && npm i express cors @stalla/node</C>, and save this as <C>server.mjs</C>:</P>
+        <Code
+          label="server.mjs"
+          code={`import express from "express";
+import cors from "cors";
+import { Stalla, StallaError } from "@stalla/node";
+
+const stalla = new Stalla({ secretKey: process.env.STALLA_SECRET_KEY, baseUrl: "${API_URL}" });
+const app = express();
+app.use(cors(), express.json());
+
+app.post("/confirm", async (req, res) => {
+  try {
+    // Real shop: only do this after your payment provider says the charge succeeded.
+    const booking = await stalla.holds.confirm(req.body.holdId, { externalRef: "TEST-" + Date.now() });
+    res.json(booking);
+  } catch (e) {
+    const status = e instanceof StallaError ? e.status : 500;
+    res.status(status).json({ error: e.message });
+  }
+});
+
+app.listen(4000, () => console.log("confirm server on :4000"));`}
+        />
+        <Code label="terminal" code={`STALLA_SECRET_KEY=sk_test_PASTE_YOURS node server.mjs`} />
+        <Note title="Building from this repo?">The Node SDK isn't on npm yet. Until it is, call the API with <C>fetch</C> (see the <A to="/docs/api">API reference</A>), or use <C>@stalla/node</C> from the workspace.</Note>
+        <H2>Step 6 · Check it worked</H2>
+        <ol>
+          <li>Go back to your page, hold seats, and press checkout. You should see an alert with a booking reference.</li>
+          <li>Open the dashboard Bookings page. The order is there with its reference.</li>
+          <li>Open the page in a second window. The seats you booked are shown as taken, without a refresh.</li>
+        </ol>
+        <H2>Step 7 · Get told about every sale</H2>
+        <P>In Developers, add a webhook endpoint for <C>booking.confirmed</C>. Verify its signature on your server as shown in the <A to="/docs/webhooks">webhooks guide</A>. A tool like ngrok gives your laptop a public https address for testing.</P>
+        <H2>Step 8 · Go live</H2>
+        <ul>
+          <li>Upgrade to Growth in Billing to unlock live keys.</li>
+          <li>Create a live public key and secret key. Swap them into your page and server.</li>
+          <li>Take payment before you confirm. If the confirm call returns <C>hold_expired</C>, refund the buyer.</li>
+          <li>Add your own domain's checkout styling and set <C>theme</C> to match your site.</li>
+        </ul>
+        <P>Stuck on any step? Email <a className="l" href="mailto:hello@askpinda.com">hello@askpinda.com</a>.</P>
+      </>
+    ),
+  },
+  {
     slug: "concepts",
     group: "Start",
     title: "Core concepts",
@@ -268,6 +364,9 @@ function verify(rawBody, header, secret) {
       <>
         <H2>The arena template</H2>
         <P>Venues are built from an arena template with up to three tiers: four courtside sections, a lower bowl (8 to 32 sections, 3 to 12 rows) and an upper level (8 to 40 sections, 3 to 14 rows). You choose the counts and the price range for each tier, and the map and seat positions are generated, including the view from each seat.</P>
+        <H2>What it works for</H2>
+        <P>Arenas, stadiums and concert halls: venues where seating wraps around a middle area. Choose what's in the middle and the view from every seat matches it: a basketball court, a concert stage, a football pitch, or an open floor. The front ring is named for the venue (courtside, front floor or pitchside).</P>
+        <Note title="Not supported yet:">theatres and cinemas with a fan of rows facing one stage, and flat general-admission rooms. These are next on the roadmap.</Note>
         <H2>AI setup</H2>
         <P>In the dashboard, go to Venues, then New venue, then the AI tab. Type a description ("a 6,000 seat arena with courtside, upper tier tickets from $45") or upload a picture of the seating chart. Claude reads it, picks the closest configuration, and shows a live preview with the seat count before anything is saved.</P>
         <Note title="Be aware:">The AI chooses tiers, section counts, rows and prices. It does not trace arbitrary shapes. Theatres and stadiums with unusual geometry are on the roadmap, and you can contact us if you need one now.</Note>
