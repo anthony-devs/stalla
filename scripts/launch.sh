@@ -38,7 +38,7 @@ gcloud run jobs deploy stalla-seed --image "$IMAGE" --region "$REGION" --set-clo
 echo "Copy the pk_test key and event id printed by the seed job into apps/web/.env.production.local, then rerun the two web steps below."
 
 echo "== firebase sites"
-sed -i "s/YOUR_FIREBASE_PROJECT_ID/$FIREBASE_PROJECT/" .firebaserc
+printf '{"projects":{"default":"%s"}}\n' "$FIREBASE_PROJECT" > .firebaserc
 firebase hosting:sites:create stalla-askpinda --project "$FIREBASE_PROJECT" 2>/dev/null || true
 firebase hosting:sites:create stalla-dashboard --project "$FIREBASE_PROJECT" 2>/dev/null || true
 echo "VITE_API_URL=$API" > apps/dashboard/.env.production.local
