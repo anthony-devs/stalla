@@ -8,7 +8,7 @@ gcloud config set project "$PROJECT_ID"
 gcloud services enable run.googleapis.com sqladmin.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
 
 echo "== database"
-gcloud sql instances describe stalla-db >/dev/null 2>&1 || gcloud sql instances create stalla-db --database-version=POSTGRES_16 --tier=db-f1-micro --region="$REGION"
+gcloud sql instances describe stalla-db >/dev/null 2>&1 || gcloud sql instances create stalla-db --database-version=POSTGRES_16 --edition=ENTERPRISE --tier=db-f1-micro --region="$REGION"
 gcloud sql databases create stalla --instance=stalla-db 2>/dev/null || true
 gcloud sql users create stalla --instance=stalla-db --password="$DB_PASS" 2>/dev/null || gcloud sql users set-password stalla --instance=stalla-db --password="$DB_PASS"
 URL="postgres://stalla:${DB_PASS}@/stalla?host=/cloudsql/${PROJECT_ID}:${REGION}:stalla-db"

@@ -11,7 +11,7 @@ Replace `PROJECT_ID` and `REGION` (e.g. `europe-west1`) below.
 
 ```bash
 gcloud sql instances create stalla-db --database-version=POSTGRES_16 \
-  --tier=db-f1-micro --region=REGION
+  --edition=ENTERPRISE --tier=db-f1-micro --region=REGION
 gcloud sql databases create stalla --instance=stalla-db
 gcloud sql users create stalla --instance=stalla-db --password='CHOOSE_A_STRONG_PASSWORD'
 ```
