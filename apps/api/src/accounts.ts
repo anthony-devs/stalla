@@ -75,8 +75,8 @@ export async function startSession(c: Db | Tx, req: Request, res: Response, user
   );
   res.cookie(COOKIE, token, {
     httpOnly: true,
-    secure: config.cookieSecure,
-    sameSite: "lax",
+    secure: config.cookieSecure || config.cookieSameSite === "none",
+    sameSite: config.cookieSameSite,
     domain: config.cookieDomain || undefined,
     maxAge: SESSION_DAYS * 864e5,
     path: "/",
@@ -123,7 +123,7 @@ export async function login(db: Db, req: Request, res: Response, email: string, 
 export async function logout(db: Db, req: Request, res: Response) {
   const token = readCookie(req, COOKIE);
   if (token) await db.query("delete from sessions where token_hash = $1", [sha(token)]);
-  res.clearCookie(COOKIE, { domain: config.cookieDomain || undefined, path: "/" });
+  res.clearCookie(COOKIE, { domain: config.cookieDomain || undefined, path: "/", sameSite: config.cookieSameSite, secure: config.cookieSecure || config.cookieSameSite === "none" });
 }
 
 export function readCookie(req: Request, name: string): string | undefined {

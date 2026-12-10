@@ -18,6 +18,8 @@ export const config = {
   /** Set to ".askpinda.com" in production so the API and dashboard subdomains share the session. */
   cookieDomain: process.env.COOKIE_DOMAIN ?? "",
   cookieSecure: process.env.NODE_ENV === "production",
+  /** "none" lets a dashboard on another domain (for example *.web.app) use the session while testing. */
+  cookieSameSite: (process.env.COOKIE_SAMESITE === "none" ? "none" : "lax") as "none" | "lax",
   /** Public site and dashboard URLs, used in emails. */
   dashboardUrl: process.env.DASHBOARD_URL ?? "http://localhost:5174",
   resendKey: process.env.RESEND_API_KEY ?? "",
