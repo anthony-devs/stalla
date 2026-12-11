@@ -5,3 +5,4 @@ dist
 .DS_Store
 .env.local
 apps/web/public/widget.js
+backups/

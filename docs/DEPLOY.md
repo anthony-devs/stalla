@@ -104,4 +104,6 @@ The defaults here are set for a demo you show to clients, not for steady traffic
 - The API now listens right away and retries the database for about two minutes, so a sleeping or just-started database shows a "Waking up the demo" notice in the dashboard and widget instead of an error.
 - Run `./scripts/cost-audit.sh` to list what is running and a rough monthly cost.
 - Run `./scripts/save-money.sh` once to apply the Cloud Run settings, keep only the 3 newest images, expire old build uploads and add a $5 monthly budget alert.
-- To stop paying for the database between demos: `./scripts/demo.sh down`, then `./scripts/demo.sh up` before you show a client. Stopped, Cloud SQL still bills for its storage and IP address, about $1.50 a month.
+- The database runs on Neon's free plan (about 1 GB, sleeps after 5 idle minutes, wakes in about a second). Use Neon's direct connection string, not the pooled one: the API needs session-level advisory locks and a persistent `LISTEN` connection. `./scripts/move-to-neon.sh` moved the data from Cloud SQL (backup first, copy, row-count check, then `--switch`). A fresh launch on Neon: `DATABASE_URL='<neon direct string>' ./scripts/launch.sh`.
+- Before showing a client: `./scripts/demo.sh up` wakes the app and tells you when it is ready.
+- Backups: `./scripts/backup-db.sh` saves a dump to `./backups` and to `gs://<project>-db-backups`.
