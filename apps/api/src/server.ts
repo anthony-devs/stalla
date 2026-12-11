@@ -34,7 +34,9 @@ async function main() {
   const timers: ReturnType<typeof setInterval>[] = [];
 
   const boot = async () => {
-    await waitForDb(db);
+    // Keep trying for as long as this container lives: a stopped demo database is started by
+    // the first real visitor (see sleep.ts), which can take a few minutes.
+    await waitForDb(db, { tries: Infinity, delayMs: 5000, quietEvery: 12 });
     const applied = await migrate(db);
     if (applied.length) console.log(`migrations applied: ${applied.join(", ")}`);
     await realtime.start();
@@ -43,7 +45,7 @@ async function main() {
     console.log("database ready");
   };
   boot().catch((e) => {
-    console.error("could not reach the database, exiting so Cloud Run retries:", (e as Error).message);
+    console.error("boot failed, exiting so Cloud Run retries:", (e as Error).message);
     process.exit(1);
   });
 

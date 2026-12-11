@@ -41,6 +41,8 @@ gcloud run deploy stalla-api --image "$IMAGE" --region "$REGION" --allow-unauthe
   "${CSQL_RUN[@]}" --set-secrets "$SECRETS" --set-env-vars "$ENVV" \
   --timeout 3600 --min-instances 0 --max-instances 2 --cpu-boost --concurrency 500
 API=$(gcloud run services describe stalla-api --region "$REGION" --format='value(status.url)')
+# Auto wake and auto sleep for Cloud SQL (also restores its env vars, which --set-env-vars above replaces).
+[ -n "${DATABASE_URL:-}" ] || PROJECT_ID="$PROJECT_ID" REGION="$REGION" ./scripts/autosleep.sh
 
 echo "== seed demo data (one-off Cloud Run job)"
 gcloud run jobs deploy stalla-seed --image "$IMAGE" --region "$REGION" "${CSQL_JOB[@]}" \

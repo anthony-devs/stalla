@@ -26,14 +26,14 @@ export function createPool(url = config.databaseUrl): Db {
 }
 
 /** Waits for the database to accept connections, retrying while it wakes up. */
-export async function waitForDb(db: Db, { tries = 40, delayMs = 3000, log = console.log } = {}) {
+export async function waitForDb(db: Db, { tries = 40, delayMs = 3000, quietEvery = 1, log = console.log } = {}) {
   for (let i = 1; ; i++) {
     try {
       await db.query("select 1");
       return;
     } catch (e) {
       if (i >= tries) throw e;
-      log(`database not ready (${(e as Error).message}); retry ${i}/${tries - 1} in ${delayMs / 1000}s`);
+      if (i % quietEvery === 1 || quietEvery === 1) log(`database not ready (${(e as Error).message}); retry ${i} in ${delayMs / 1000}s`);
       await new Promise((r) => setTimeout(r, delayMs));
     }
   }

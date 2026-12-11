@@ -4,6 +4,7 @@ interface ImportMetaEnv {
   readonly VITE_STALLA_API?: string;
   readonly VITE_STALLA_KEY?: string;
   readonly VITE_STALLA_EVENT?: string;
+  readonly VITE_DEMO_MODE?: string;
 }
 
 interface ImportMetaEnv {
@@ -12,4 +13,5 @@ interface ImportMetaEnv {
   readonly VITE_STALLA_API?: string;
   readonly VITE_STALLA_KEY?: string;
   readonly VITE_STALLA_EVENT?: string;
+  readonly VITE_DEMO_MODE?: string;
 }

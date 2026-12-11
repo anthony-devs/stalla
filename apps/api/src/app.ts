@@ -12,6 +12,7 @@ import { audit } from "./accounts";
 import { paystackSignatureOk } from "./growth";
 import { dashboardRouter } from "./dashboard";
 import { idempotent, requestLog } from "./middleware";
+import { idleMinutes, sql, touchActivity } from "./sleep";
 import { createArenaVenue, createEvent, eventBundle } from "./venues";
 import { WEBHOOK_EVENTS, deliverWebhooks, newWebhookSecret } from "./webhooks";
 
@@ -52,8 +53,11 @@ export function buildApp(db: Db, realtime?: Realtime, ready: () => boolean = () 
   });
   // While the database is still waking up, answer quickly with a retryable 503 instead of hanging.
   // The CORS headers are added here because this runs before the CORS middleware.
+  // A real visitor (not a health probe or the idle check) also wakes a stopped database.
+  const internal = (p: string) => p.endsWith("/health") || p.startsWith("/internal/");
   app.use((req, res, next) => {
-    if (ready() || req.method === "OPTIONS" || req.path.endsWith("/health")) return next();
+    if (ready() || req.method === "OPTIONS" || internal(req.path)) return next();
+    sql.wake();
     const origin = req.headers.origin;
     if (origin && (config.corsOrigins.includes("*") || config.corsOrigins.includes(origin) || config.dashboardOrigins.includes(origin))) {
       res.setHeader("access-control-allow-origin", origin);
@@ -62,6 +66,29 @@ export function buildApp(db: Db, realtime?: Realtime, ready: () => boolean = () 
     }
     res.setHeader("retry-after", "5");
     res.status(503).json(wakingBody);
+  });
+  app.use((req, _res, next) => {
+    if (req.method !== "OPTIONS" && !internal(req.path)) touchActivity(db);
+    next();
+  });
+  // Called by Cloud Scheduler every 15 minutes. Stops the database after IDLE_MINUTES without use.
+  // It never wakes the database: if it can't be reached, it is already stopped or starting.
+  app.post("/internal/idle-check", async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || req.headers["x-stalla-cron"] !== secret) return void res.status(404).end();
+    if (!sql.enabled) return void res.json({ action: "none", reason: "auto sleep is off" });
+    const limit = Number(process.env.IDLE_MINUTES ?? 30);
+    const idle = await idleMinutes(db);
+    if (!idle) return void res.json({ action: "none", reason: "database is stopped or starting" });
+    if (idle.sinceUse < limit || idle.sinceStart < limit) return void res.json({ action: "none", idle });
+    try {
+      await sql.stop();
+      console.log(`[sleep] idle ${Math.round(idle.sinceUse)} min, stopping the database`);
+      res.json({ action: "stopped", idle });
+    } catch (e) {
+      console.error("[sleep] stop failed:", (e as Error).message);
+      res.status(500).json({ action: "failed", error: (e as Error).message });
+    }
   });
   // Dashboard first: it has its own strict, credentialed CORS.
   const dash = dashboardRouter(db);

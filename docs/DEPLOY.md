@@ -101,10 +101,11 @@ In production, `EXPOSE_DEV_LINKS` is ignored: reset links are only ever emailed.
 The defaults here are set for a demo you show to clients, not for steady traffic.
 
 - Cloud Run scales to zero (`--min-instances 0`, max 2, startup CPU boost). The first request after a pause waits a few seconds for a container to start. Never set min instances back to 1 unless you need instant responses.
-- The API now listens right away and retries the database for about two minutes, so a sleeping or just-started database shows a "Waking up the demo" notice in the dashboard and widget instead of an error.
+- The API listens right away and keeps retrying the database, so a stopped or just-started database shows a "Waking up the demo" notice in the dashboard and widget instead of an error.
 - Run `./scripts/cost-audit.sh` to list what is running and a rough monthly cost.
 - Run `./scripts/save-money.sh` once to apply the Cloud Run settings, keep only the 3 newest images, expire old build uploads and add a $5 monthly budget alert.
 - Cloud SQL has a private IP only. A public IP is billed by the hour even while the instance is stopped, which would cancel most of the saving. Cloud Run reaches the private IP over Direct VPC egress (`--network default --subnet default --vpc-egress private-ranges-only`). `./scripts/private-db.sh` made this change on the existing instance: backup, add the private IP, switch and check the app, then remove the public IP.
-- Between demos the database is stopped: `./scripts/demo.sh down`. Stopped, it only bills for storage (about $1.70 a month for 10 GB).
-- Before showing a client: `./scripts/demo.sh up` starts the database, wakes the app and tells you when it is ready (1 to 3 minutes). If someone opens the demo while the database is stopped, they see the waking-up notice and then an error after about two minutes.
+- Auto wake and auto sleep (`./scripts/autosleep.sh`): when a real visitor arrives and Cloud SQL is stopped, the API starts it (Cloud SQL Admin API, `roles/cloudsql.editor` on the service account) and answers `503 waking_up` until it is back, which takes 1 to 3 minutes. The dashboard and widget wait up to 4 minutes on their own. A Cloud Scheduler job calls `POST /internal/idle-check` (header `x-stalla-cron`) every 15 minutes; the API stops the database once both the last visitor and the database's own start are more than `IDLE_MINUTES` (30) ago. Health checks and the idle check never wake it. Stopped, Cloud SQL only bills for storage (about $1.70 a month for 10 GB).
+- The landing-page demo runs offline (`VITE_DEMO_MODE=offline`), so visitors to the site never wake the database. Only the dashboard does.
+- `./scripts/demo.sh up` warms everything before a client call so nobody waits; `./scripts/demo.sh down` stops it early.
 - Backups: `./scripts/backup-db.sh` exports the database to `gs://<project>-db-backups` (needs it running).

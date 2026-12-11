@@ -29,7 +29,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   let json: any = {};
   let counted = false;
   try {
-    for (let attempt = 0; attempt < 30; attempt++) {
+    for (let attempt = 0; attempt < 80; attempt++) {
       res = await fetch(`${BASE}/v1/dash${path}`, {
         method: opts.method ?? "GET",
         credentials: "include",

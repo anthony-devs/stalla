@@ -147,7 +147,7 @@ function WakeNotice({ full }: { full?: boolean }) {
       <span className="spin" />
       <div>
         <b>{on ? "Waking up the demo" : "Loading"}</b>
-        {on && <div className="muted">The database sleeps when idle. The first load after a pause can take up to a minute.</div>}
+        {on && <div className="muted">The demo database sleeps when nobody is using it. Starting it takes 1 to 3 minutes. This page carries on by itself.</div>}
       </div>
     </div>
   );

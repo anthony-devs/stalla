@@ -177,7 +177,7 @@ export class StallaMap extends HTMLElement {
             checkout,
             onWaiting: () => {
               const l = this.root?.querySelector(".loading");
-              if (l) l.innerHTML = "<span></span>Waking up the demo. This can take up to a minute…";
+              if (l) l.innerHTML = "<span></span>Waking up the demo. This can take 1 to 3 minutes…";
             },
           });
           this.venue = r.venue;

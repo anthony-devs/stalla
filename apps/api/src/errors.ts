@@ -1,3 +1,4 @@
+import { sql } from "./sleep";
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
 
@@ -37,6 +38,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
   if (isDbDown(err)) {
+    sql.wake();
     res.setHeader("retry-after", "5");
     res.status(503).json(wakingBody);
     return;

@@ -30,8 +30,12 @@ export function WidgetHost({ attrs = {}, className }: { attrs?: Record<string, s
   return <div ref={host} className={className} style={{ height: "100%" }} />;
 }
 
-/** Live mode when the demo's env vars point at a seeded API, otherwise the offline demo arena. */
+/**
+ * Live mode when the demo's env vars point at a seeded API, otherwise the offline demo arena.
+ * VITE_DEMO_MODE=offline forces offline, so landing-page visitors never wake the demo database.
+ */
 export function demoAttrs(): Record<string, string> {
-  const { VITE_STALLA_API: api, VITE_STALLA_KEY: key, VITE_STALLA_EVENT: event } = import.meta.env;
+  const { VITE_STALLA_API: api, VITE_STALLA_KEY: key, VITE_STALLA_EVENT: event, VITE_DEMO_MODE: mode } = import.meta.env;
+  if (mode === "offline") return {};
   return api && key && event ? { api, key, event, checkout: "demo" } : {};
 }

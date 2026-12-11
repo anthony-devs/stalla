@@ -52,4 +52,4 @@ echo "App is up on the private IP."
 echo "== 6. Removing the public IP"
 [ -z "$(public_ip "$P" "$INST")" ] || gcloud sql instances patch "$INST" --project "$P" --no-assign-ip --quiet
 echo
-echo "Done. Stop the database now with: ./scripts/demo.sh down"
+echo "Done. Next: ./scripts/autosleep.sh"

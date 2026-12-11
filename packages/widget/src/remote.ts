@@ -9,7 +9,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function fetchAwake(url: string, init: RequestInit, onWaiting?: () => void): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, init);
-    if (res.status !== 503 || attempt >= 30) return res;
+    if (res.status !== 503 || attempt >= 80) return res;
     const body = await res.clone().json().catch(() => ({}));
     if (body?.error?.code !== "waking_up") return res;
     onWaiting?.();
