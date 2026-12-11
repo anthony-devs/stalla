@@ -37,11 +37,11 @@ gcloud run deploy stalla-api \
   --add-cloudsql-instances PROJECT_ID:REGION:stalla-db \
   --set-secrets DATABASE_URL=stalla-database-url:latest \
   --set-env-vars CORS_ORIGINS=https://stalla.askpinda.com,DASHBOARD_ORIGINS=https://dashboard.stalla.askpinda.com,COOKIE_DOMAIN=.askpinda.com,NODE_ENV=production,DEMO_CHECKOUT=true \
-  --timeout 3600 --min-instances 1 --concurrency 500
+  --timeout 3600 --min-instances 0 --max-instances 2 --cpu-boost --concurrency 500
 ```
 
 - `--timeout 3600` keeps live seat streams open for up to an hour (browsers reconnect on their own).
-- `--min-instances 1` keeps the background sweeper running and avoids cold starts.
+- `--min-instances 0` lets the service scale to zero so an idle demo costs nothing. Expired holds are cleaned up as soon as the next container starts.
 - Migrations run on boot.
 - `DEMO_CHECKOUT=true` is only for the public demo. Leave it off for real events.
 
