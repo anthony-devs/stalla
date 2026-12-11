@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
 # One-command launch: Cloud SQL + Cloud Run API + two Firebase sites.
 # Usage: PROJECT_ID=my-proj FIREBASE_PROJECT=my-fb REGION=europe-west1 ./scripts/launch.sh
-# With DATABASE_URL set (for example a Neon direct connection string), no Cloud SQL is created.
+# Cloud SQL gets a private IP only (no public IP, which is billed even while stopped); Cloud Run reaches it
+# over Direct VPC egress. With DATABASE_URL set, no Cloud SQL is created and that database is used instead.
 set -euo pipefail
 : "${PROJECT_ID:?set PROJECT_ID}"; : "${FIREBASE_PROJECT:=$PROJECT_ID}"; : "${REGION:=europe-west1}"
 DB_PASS="${DB_PASS:-$(openssl rand -hex 16)}"
 gcloud config set project "$PROJECT_ID"
+cd "$(dirname "$0")/.."; source scripts/lib-net.sh
 gcloud services enable run.googleapis.com sqladmin.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
 
 echo "== database"
 if [ -n "${DATABASE_URL:-}" ]; then
-  URL="$DATABASE_URL"; CSQL_RUN=(--clear-cloudsql-instances); CSQL_JOB=(--clear-cloudsql-instances)
+  URL="$DATABASE_URL"; CSQL_RUN=(--clear-cloudsql-instances --clear-network); CSQL_JOB=(--clear-cloudsql-instances --clear-network)
 else
-  gcloud sql instances describe stalla-db >/dev/null 2>&1 || gcloud sql instances create stalla-db --database-version=POSTGRES_16 --edition=ENTERPRISE --tier=db-f1-micro --region="$REGION"
+  ensure_private_network "$PROJECT_ID"
+  gcloud sql instances describe stalla-db >/dev/null 2>&1 || gcloud sql instances create stalla-db --database-version=POSTGRES_16 --edition=ENTERPRISE --tier=db-f1-micro --region="$REGION" \
+    --network="projects/$PROJECT_ID/global/networks/default" --no-assign-ip
   gcloud sql databases create stalla --instance=stalla-db 2>/dev/null || true
   gcloud sql users create stalla --instance=stalla-db --password="$DB_PASS" 2>/dev/null || gcloud sql users set-password stalla --instance=stalla-db --password="$DB_PASS"
-  URL="postgres://stalla:${DB_PASS}@/stalla?host=/cloudsql/${PROJECT_ID}:${REGION}:stalla-db"
-  CSQL_RUN=(--add-cloudsql-instances "$PROJECT_ID:$REGION:stalla-db"); CSQL_JOB=(--set-cloudsql-instances "$PROJECT_ID:$REGION:stalla-db")
+  URL="postgres://stalla:${DB_PASS}@$(private_ip "$PROJECT_ID" stalla-db):5432/stalla?sslmode=no-verify"
+  CSQL_RUN=("${RUN_NET[@]}"); CSQL_JOB=("${RUN_NET[@]}")
 fi
 if gcloud secrets describe stalla-database-url >/dev/null 2>&1; then printf '%s' "$URL" | gcloud secrets versions add stalla-database-url --data-file=-
 else printf '%s' "$URL" | gcloud secrets create stalla-database-url --data-file=-; fi

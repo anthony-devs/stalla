@@ -104,6 +104,7 @@ The defaults here are set for a demo you show to clients, not for steady traffic
 - The API now listens right away and retries the database for about two minutes, so a sleeping or just-started database shows a "Waking up the demo" notice in the dashboard and widget instead of an error.
 - Run `./scripts/cost-audit.sh` to list what is running and a rough monthly cost.
 - Run `./scripts/save-money.sh` once to apply the Cloud Run settings, keep only the 3 newest images, expire old build uploads and add a $5 monthly budget alert.
-- The database runs on Neon's free plan (about 1 GB, sleeps after 5 idle minutes, wakes in about a second). Use Neon's direct connection string, not the pooled one: the API needs session-level advisory locks and a persistent `LISTEN` connection. `./scripts/move-to-neon.sh` moved the data from Cloud SQL (backup first, copy, row-count check, then `--switch`). A fresh launch on Neon: `DATABASE_URL='<neon direct string>' ./scripts/launch.sh`.
-- Before showing a client: `./scripts/demo.sh up` wakes the app and tells you when it is ready.
-- Backups: `./scripts/backup-db.sh` saves a dump to `./backups` and to `gs://<project>-db-backups`.
+- Cloud SQL has a private IP only. A public IP is billed by the hour even while the instance is stopped, which would cancel most of the saving. Cloud Run reaches the private IP over Direct VPC egress (`--network default --subnet default --vpc-egress private-ranges-only`). `./scripts/private-db.sh` made this change on the existing instance: backup, add the private IP, switch and check the app, then remove the public IP.
+- Between demos the database is stopped: `./scripts/demo.sh down`. Stopped, it only bills for storage (about $1.70 a month for 10 GB).
+- Before showing a client: `./scripts/demo.sh up` starts the database, wakes the app and tells you when it is ready (1 to 3 minutes). If someone opens the demo while the database is stopped, they see the waking-up notice and then an error after about two minutes.
+- Backups: `./scripts/backup-db.sh` exports the database to `gs://<project>-db-backups` (needs it running).
