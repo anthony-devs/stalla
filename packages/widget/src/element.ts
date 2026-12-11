@@ -170,7 +170,16 @@ export class StallaMap extends HTMLElement {
         this.applyMode();
         try {
           const checkout = this.getAttribute("checkout") === "demo" ? "demo" : "external";
-          const r = await RemoteHoldService.load({ api, key, eventId, checkout });
+          const r = await RemoteHoldService.load({
+            api,
+            key,
+            eventId,
+            checkout,
+            onWaiting: () => {
+              const l = this.root?.querySelector(".loading");
+              if (l) l.innerHTML = "<span></span>Waking up the demo. This can take up to a minute…";
+            },
+          });
           this.venue = r.venue;
           this.service = this.remote = r.service;
           this.eventInfo = { name: r.event.name, date: formatEventDate(r.event.startsAt) };

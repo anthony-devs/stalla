@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { api } from "./api";
+import { api, onWaking } from "./api";
 import { Audit } from "./pages/Audit";
 import { AcceptInvite, Forgot, Login, Reset, Signup, Try } from "./pages/Auth";
 import { BillingPage } from "./pages/Billing";
@@ -137,6 +137,22 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Shown while the demo database wakes from idle. Requests retry by themselves. */
+function WakeNotice({ full }: { full?: boolean }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => onWaking(setOn), []);
+  if (!on && !full) return null;
+  return (
+    <div className={full ? "wake full" : "wake"} role="status">
+      <span className="spin" />
+      <div>
+        <b>{on ? "Waking up the demo" : "Loading"}</b>
+        {on && <div className="muted">The database sleeps when idle. The first load after a pause can take up to a minute.</div>}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   useTheme();
@@ -144,10 +160,11 @@ function App() {
   useEffect(() => {
     void refresh();
   }, []);
-  if (me === undefined) return null;
+  if (me === undefined) return <WakeNotice full />;
   const authed = (el: React.ReactNode) => (me ? <Shell>{el}</Shell> : <Navigate to="/login" replace />);
   return (
     <MeCtx.Provider value={{ me, refresh }}>
+      <WakeNotice />
       <Routes>
         <Route path="/login" element={me ? <Navigate to="/" replace /> : <Login />} />
         <Route path="/signup" element={me ? <Navigate to="/" replace /> : <Signup />} />

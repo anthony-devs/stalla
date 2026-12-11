@@ -95,3 +95,13 @@ Map `dashboard.stalla.askpinda.com` to it in the Firebase console, and map `api.
 | `DEMO_ACCOUNTS` | `false` switches off the one-click demo account. Demo orgs are deleted after a day. |
 
 In production, `EXPOSE_DEV_LINKS` is ignored: reset links are only ever emailed.
+
+## Keeping the demo close to free
+
+The defaults here are set for a demo you show to clients, not for steady traffic.
+
+- Cloud Run scales to zero (`--min-instances 0`, max 2, startup CPU boost). The first request after a pause waits a few seconds for a container to start. Never set min instances back to 1 unless you need instant responses.
+- The API now listens right away and retries the database for about two minutes, so a sleeping or just-started database shows a "Waking up the demo" notice in the dashboard and widget instead of an error.
+- Run `./scripts/cost-audit.sh` to list what is running and a rough monthly cost.
+- Run `./scripts/save-money.sh` once to apply the Cloud Run settings, keep only the 3 newest images, expire old build uploads and add a $5 monthly budget alert.
+- To stop paying for the database between demos: `./scripts/demo.sh down`, then `./scripts/demo.sh up` before you show a client. Stopped, Cloud SQL still bills for its storage and IP address, about $1.50 a month.

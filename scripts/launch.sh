@@ -29,7 +29,7 @@ SECRETS="DATABASE_URL=stalla-database-url:latest"
 [ -n "${RESEND_API_KEY:-}" ] && { printf '%s' "$RESEND_API_KEY" | gcloud secrets create stalla-resend --data-file=- 2>/dev/null || printf '%s' "$RESEND_API_KEY" | gcloud secrets versions add stalla-resend --data-file=-; gcloud secrets add-iam-policy-binding stalla-resend --member="serviceAccount:${PN}-compute@developer.gserviceaccount.com" --role=roles/secretmanager.secretAccessor >/dev/null; SECRETS="$SECRETS,RESEND_API_KEY=stalla-resend:latest"; ENVV="$ENVV,MAIL_FROM=${MAIL_FROM:-Stalla <hello@askpinda.com>}"; }
 gcloud run deploy stalla-api --image "$IMAGE" --region "$REGION" --allow-unauthenticated \
   --add-cloudsql-instances "$PROJECT_ID:$REGION:stalla-db" --set-secrets "$SECRETS" --set-env-vars "$ENVV" \
-  --timeout 3600 --min-instances 1 --concurrency 500
+  --timeout 3600 --min-instances 0 --max-instances 2 --cpu-boost --concurrency 500
 API=$(gcloud run services describe stalla-api --region "$REGION" --format='value(status.url)')
 
 echo "== seed demo data (one-off Cloud Run job)"

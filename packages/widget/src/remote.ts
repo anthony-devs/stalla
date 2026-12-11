@@ -1,11 +1,30 @@
 import type { Hold, HoldResult, Seat, SeatBackend, SeatChange, SeatState, Section, Tier, Venue } from "@stalla/core";
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * fetch that waits out a sleeping database. The API answers 503 "waking_up" before it
+ * has touched anything, so retrying is safe even for a hold request.
+ */
+async function fetchAwake(url: string, init: RequestInit, onWaiting?: () => void): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.status !== 503 || attempt >= 30) return res;
+    const body = await res.clone().json().catch(() => ({}));
+    if (body?.error?.code !== "waking_up") return res;
+    onWaiting?.();
+    await sleep(3000);
+  }
+}
+
 export interface RemoteOptions {
   /** API base URL, e.g. https://stalla.askpinda.com/api */
   api: string;
   /** Public key (pk_…). Safe to ship in the browser. */
   key: string;
   eventId: string;
+  /** Called each time the API says its database is still waking up. */
+  onWaiting?: () => void;
   /**
    * "demo": the widget confirms holds itself via the demo endpoint.
    * "external" (default for real events): it fires `checkout:ready` and the
@@ -59,7 +78,7 @@ export class RemoteHoldService implements SeatBackend {
 
   static async load(opts: RemoteOptions) {
     const api = opts.api.replace(/\/$/, "");
-    const res = await fetch(`${api}/v1/events/${opts.eventId}`, { headers: { authorization: `Bearer ${opts.key}` } });
+    const res = await fetchAwake(`${api}/v1/events/${opts.eventId}`, { headers: { authorization: `Bearer ${opts.key}` } }, opts.onWaiting);
     if (!res.ok) throw new Error(`Couldn't load the event (HTTP ${res.status})`);
     const bundle = (await res.json()) as Bundle;
     const service = new RemoteHoldService({ ...opts, api }, bundle);
@@ -186,7 +205,7 @@ export class RemoteHoldService implements SeatBackend {
   }
 
   private async call<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-    const res = await fetch(`${this.opts.api}${path}`, {
+    const res = await fetchAwake(`${this.opts.api}${path}`, {
       method,
       headers: { authorization: `Bearer ${this.opts.key}`, ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,

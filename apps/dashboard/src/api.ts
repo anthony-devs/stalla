@@ -11,15 +11,39 @@ export class ApiError extends Error {
   }
 }
 
+// While the demo database is asleep the API answers 503 "waking_up". Requests wait and
+// retry on their own, and the banner in the app listens here to say what is happening.
+let waiting = 0;
+const wakeListeners = new Set<(on: boolean) => void>();
+export const onWaking = (fn: (on: boolean) => void) => (wakeListeners.add(fn), () => void wakeListeners.delete(fn));
+const setWaiting = (d: number) => {
+  const was = waiting > 0;
+  waiting += d;
+  if (was !== waiting > 0) wakeListeners.forEach((f) => f(waiting > 0));
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /** Calls the dashboard API with the session cookie and the anti-CSRF header. */
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(`${BASE}/v1/dash${path}`, {
-    method: opts.method ?? "GET",
-    credentials: "include",
-    headers: { "x-stalla-client": "dashboard", ...(opts.body ? { "content-type": "application/json" } : {}) },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  const json = await res.json().catch(() => ({}));
+  let res!: Response;
+  let json: any = {};
+  let counted = false;
+  try {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      res = await fetch(`${BASE}/v1/dash${path}`, {
+        method: opts.method ?? "GET",
+        credentials: "include",
+        headers: { "x-stalla-client": "dashboard", ...(opts.body ? { "content-type": "application/json" } : {}) },
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+      json = await res.json().catch(() => ({}));
+      if (res.status !== 503 || json?.error?.code !== "waking_up") break;
+      if (!counted) (counted = true), setWaiting(1);
+      await sleep(3000);
+    }
+  } finally {
+    if (counted) setWaiting(-1);
+  }
   if (!res.ok) {
     const e = json.error ?? {};
     const first = Array.isArray(e.details) ? e.details[0]?.message : undefined;

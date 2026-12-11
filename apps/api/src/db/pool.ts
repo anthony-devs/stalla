@@ -7,8 +7,36 @@ pg.types.setTypeParser(20, (v) => Number(v));
 export type Db = pg.Pool;
 export type Tx = pg.PoolClient;
 
+/**
+ * A small pool: the demo database may be a free or stopped-when-idle one, and a few
+ * connections is plenty for it. Raise PG_POOL_MAX for real traffic.
+ */
 export function createPool(url = config.databaseUrl): Db {
-  return new pg.Pool({ connectionString: url, max: Number(process.env.PG_POOL_MAX ?? 10) });
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: Number(process.env.PG_POOL_MAX ?? 5),
+    connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS ?? 8000),
+    idleTimeoutMillis: 30_000,
+    keepAlive: true,
+  });
+  // An idle connection can be dropped when the database stops or sleeps. Without this
+  // handler Node would treat it as a crash.
+  pool.on("error", (e) => console.warn("[pool] idle connection dropped:", e.message));
+  return pool;
+}
+
+/** Waits for the database to accept connections, retrying while it wakes up. */
+export async function waitForDb(db: Db, { tries = 40, delayMs = 3000, log = console.log } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      await db.query("select 1");
+      return;
+    } catch (e) {
+      if (i >= tries) throw e;
+      log(`database not ready (${(e as Error).message}); retry ${i}/${tries - 1} in ${delayMs / 1000}s`);
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
 }
 
 const RETRYABLE = new Set(["40P01", "40001"]); // deadlock detected, serialization failure

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireKey } from "./auth";
 import { config } from "./config";
 import type { Db } from "./db/pool";
-import { ApiError, errorHandler, notFound } from "./errors";
+import { ApiError, errorHandler, notFound, wakingBody } from "./errors";
 import { confirmHold, createHold, releaseHold, sweepExpired, takenSeats } from "./holds";
 import type { Realtime } from "./realtime";
 import { audit } from "./accounts";
@@ -40,7 +40,7 @@ async function ownEvent(db: Db, orgId: string, eventId: string) {
   if (!ok) throw notFound("Event");
 }
 
-export function buildApp(db: Db, realtime?: Realtime) {
+export function buildApp(db: Db, realtime?: Realtime, ready: () => boolean = () => true) {
   const app = express();
   app.set("trust proxy", true); // Cloud Run / Firebase sit in front of us
   app.disable("x-powered-by");
@@ -49,6 +49,19 @@ export function buildApp(db: Db, realtime?: Realtime) {
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("referrer-policy", "no-referrer");
     next();
+  });
+  // While the database is still waking up, answer quickly with a retryable 503 instead of hanging.
+  // The CORS headers are added here because this runs before the CORS middleware.
+  app.use((req, res, next) => {
+    if (ready() || req.method === "OPTIONS" || req.path.endsWith("/health")) return next();
+    const origin = req.headers.origin;
+    if (origin && (config.corsOrigins.includes("*") || config.corsOrigins.includes(origin) || config.dashboardOrigins.includes(origin))) {
+      res.setHeader("access-control-allow-origin", origin);
+      res.setHeader("access-control-allow-credentials", "true");
+      res.setHeader("vary", "origin");
+    }
+    res.setHeader("retry-after", "5");
+    res.status(503).json(wakingBody);
   });
   // Dashboard first: it has its own strict, credentialed CORS.
   const dash = dashboardRouter(db);

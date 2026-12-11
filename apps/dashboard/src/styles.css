@@ -233,3 +233,9 @@ details.fine summary { cursor: pointer; display: inline-block; }
 .flow li { counter-increment: s; display: flex; gap: 12px; }
 .flow li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; background: var(--select); color: #17171d; font-weight: 700; font-size: 12px; display: grid; place-items: center; flex: none; }
 .flow b { color: var(--text); }
+
+/* waking up from idle */
+.wake { position: fixed; z-index: 70; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 14px; padding: 12px 18px; font-size: 14px; box-shadow: 0 12px 40px -16px rgba(0,0,0,.45); max-width: calc(100vw - 24px); }
+.wake.full { position: static; transform: none; margin: 22vh auto 0; width: max-content; }
+.wake .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--select); animation: wake-spin .8s linear infinite; flex: none; }
+@keyframes wake-spin { to { transform: rotate(360deg); } }
